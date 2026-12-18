@@ -6,6 +6,7 @@ Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.c
 ## What is here
 - `index.html`, `styles.css`, `main.js`: a static site, no build step. Open `index.html` or serve the folder.
 - `assets/`: photos, the hand-drawn line/edge/frame SVG masks, and the brand logo SVGs (`apali-mark.svg`, `apali-full-logo.svg`).
+  - The three masks (`rule.svg`, `edge.svg`, `frame.svg`) are also embedded in `styles.css :root` as `--m-rule`, `--m-edge`, `--m-frame` (base64 data URLs). Browsers block CSS masks loaded from files when `index.html` is opened straight from disk, which hid every masked photo. If you edit a mask SVG, re-embed it.
 - `supabase/`: backend for the quote form. Project ref `uarusgwawweptxloavqb`.
   - `migrations/`: the `quote_requests` table (RLS on, no public policies).
   - `functions/submit-quote/`: validates a request, saves it, then texts +14042135373 (Twilio) and emails aidan@apalilandscaping.com (Resend).
