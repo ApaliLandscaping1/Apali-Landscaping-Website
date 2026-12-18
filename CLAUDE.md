@@ -10,6 +10,10 @@ Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.c
   - `migrations/`: the `quote_requests` table (RLS on, no public policies).
   - `functions/submit-quote/`: validates a request, saves it, then texts +14042135373 (Twilio) and emails aidan@apalilandscaping.com (Resend).
 
+## Photos (all must be present)
+assets/ holds 8 photos used by the page: hero.jpg, gardens.jpg, hardscape.jpg, care.jpg, tailgate.jpg, rake.jpg, blower.jpg, crew-wide.jpg, plus the SVGs apali-mark.svg, apali-full-logo.svg, rule.svg, edge.svg, frame.svg.
+If any is missing, do not remove it from the page or swap in a stock photo: tell the owner which file is missing so he can add it.
+
 ## Brand rules (keep these)
 - Palette only: forest #3a4936, moss #546c4e, sage #678364, lichen #d8de96, cream #f2dccc, clay #a05e49, rust #8b432a. All colours go through the tokens in `styles.css :root`.
 - Type: Instrument Serif (stand-in for the brand font Grandia) for headings, Helvetica Neue Light for body.
