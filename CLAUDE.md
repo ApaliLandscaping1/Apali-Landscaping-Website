@@ -4,9 +4,9 @@ Marketing site for Apali Landscaping, a student-run, all-electric landscaping co
 Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.com, Instagram @apali.atl.
 
 ## What is here
-- `index.html`, `styles.css`, `main.js`: a static site, no build step. Open `index.html` or serve the folder.
+- `index.html`, `styles.css`, `main.js`: a static site, no build step. Open `index.html` or serve the folder (`python3 -m http.server 5173 --bind 127.0.0.1`, then http://localhost:5173; the quote form only works from localhost, not 127.0.0.1 or a file).
 - `assets/`: photos, the hand-drawn line/edge/frame SVG masks, and the brand logo SVGs (`apali-mark.svg`, `apali-full-logo.svg`).
-  - The three masks (`rule.svg`, `edge.svg`, `frame.svg`) are also embedded in `styles.css :root` as `--m-rule`, `--m-edge`, `--m-frame` (base64 data URLs). Browsers block CSS masks loaded from files when `index.html` is opened straight from disk, which hid every masked photo. If you edit a mask SVG, re-embed it.
+  - The masks (`rule`, `edge`, `frame`, `pill`, `pill-line`, `pill-sm`, `pill-sm-line`) are also embedded in `styles.css :root` as `--m-<name>` base64 data URLs. Browsers block CSS masks loaded from files when `index.html` is opened straight from disk, which hid every masked photo. After editing a mask SVG run `python3 tools/embed-masks.py`; `tools/make-pill-masks.py assets` redraws the pill masks.
 - `supabase/`: backend for the quote form. Project ref `uarusgwawweptxloavqb`.
   - `migrations/`: the `quote_requests` table (RLS on, no public policies).
   - `functions/submit-quote/`: validates a request, saves it, then texts +14042135373 (Twilio) and emails aidan@apalilandscaping.com (Resend).
@@ -20,6 +20,8 @@ If any is missing, do not remove it from the page or swap in a stock photo: tell
 - Type: Instrument Serif (stand-in for the brand font Grandia) for headings, Helvetica Neue Light for body.
 - The logo paths are the owner's own artwork: never redraw or edit them.
 - Hand-drawn feel everywhere except the hero: rough section edges (`.ske`), pencil rules (`.skl`), uneven photo edges (`.skimg`), sketchy buttons (`.skb`). Keep it subtle and professional.
+- The fixed top bar (`.navpill`) and the phone Menu button use `.glass.rough`: the glass sits on a masked `::before` with a wobbly pill edge and a pencil outline on `::after`. The hero's own pills stay smooth.
+- Top bar and phone menu links scroll so the middle of the section sits in the middle of the screen (`scrollToMiddle` in `main.js`).
 - The sun mark is fixed top left, turns on scroll, swaps cream/rust by section (`data-logo` on sections), and spins + scrolls to top on click.
 - Pivot: natural gardens, native plantings and hardscapes first; mowing is a smaller "ongoing care" mention. Always push all-electric.
 - Never invent reviews, numbers or claims. Reviews on the page are real and quoted word for word.

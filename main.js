@@ -53,9 +53,28 @@
     }
   }
 
+  // Top bar links land with the middle of the section in the middle of the screen.
+  function scrollToMiddle(el) {
+    var r = el.getBoundingClientRect();
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var y = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
+    window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: still() ? 'auto' : 'smooth' });
+  }
+
   document.addEventListener('click', function (e) {
     var menuLink = e.target.closest && e.target.closest('.mnav a');
     if (menuLink) { var d = menuLink.closest('details'); if (d) d.removeAttribute('open'); }
+    var barLink = e.target.closest && e.target.closest('.navpill a, .mnav a');
+    if (barLink) {
+      var id = (barLink.getAttribute('href') || '').slice(1);
+      var target = id && document.getElementById(id);
+      if (target) {
+        e.preventDefault();
+        scrollToMiddle(target);
+        if (history.replaceState) history.replaceState(null, '', '#' + id);
+      }
+      return;
+    }
     var m = e.target.closest && e.target.closest('.mark');
     if (!m) return;
     e.preventDefault();
