@@ -1,13 +1,20 @@
-// Apali Landscaping site script
+// Apali Landscaping site script (home page and work page)
 // 1. The sun mark turns as you scroll and switches colour with the section under it.
 // 2. Clicking the mark spins it and scrolls back to the top.
-// 3. The quote form: one question at a time, then the letter is stamped and flies to the mark.
+// 3. The glass top bar: a pill slides to the section you are in; links land mid-section.
+// 4. Work page: filters and a full-size photo viewer.
+// 5. Cookie-free visit counting for the admin page.
+// 6. The quote form: one question at a time, then the letter is stamped and flies to the mark.
+// Scroll work is batched into one requestAnimationFrame and only touches transform/opacity,
+// with section positions cached on load/resize, so scrolling stays at 60fps.
 
 (function () {
   'use strict';
 
+  var SUPABASE_URL = 'https://uarusgwawweptxloavqb.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_MG81K0KJ-y_zMZSD24x5Dw_N-nzYNcF'; // public key, safe in the browser
   // Supabase edge function that saves the request and texts/emails Aidan.
-  var QUOTE_ENDPOINT = 'https://uarusgwawweptxloavqb.supabase.co/functions/v1/submit-quote';
+  var QUOTE_ENDPOINT = SUPABASE_URL + '/functions/v1/submit-quote';
   var TURN_SPEED = 0.12; // degrees of rotation per pixel scrolled
 
   var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -15,50 +22,104 @@
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
-  // ---------- mark: turn on scroll, change tone ----------
   var mark = $('.mark');
   var turn = $('.mk-turn');
   var toned = $$('[data-tone]');
+  var nav = $('.navpill');
+  var ind = nav && $('.ind', nav);
+  var navLinks = nav ? $$('a', nav) : [];
+
+  // ---------- cached section positions (no layout reads while scrolling) ----------
+  var toneZones = [];   // [{top, bottom, tone}]
+  var navZones = [];    // [{top, bottom, link}]
+  var markY = 78;       // vertical centre of the mark, in viewport px
+  var NAV_FOR = { concept: '#concept', showcase: '#showcase', how: '#how', about: '#about', quote: '#quote', contact: '#quote' };
+
+  function measure() {
+    var sy = window.scrollY;
+    toneZones = $$('[data-logo]').map(function (el) {
+      var r = el.getBoundingClientRect();
+      return { top: r.top + sy, bottom: r.bottom + sy, tone: el.getAttribute('data-logo') === 'dark' ? 'rust' : 'cream' };
+    });
+    navZones = [];
+    $$('section[id]').forEach(function (sec) {
+      var href = NAV_FOR[sec.id];
+      var link = href && navLinks.filter(function (a) { return a.getAttribute('href') === href; })[0];
+      var r = sec.getBoundingClientRect();
+      navZones.push({ top: r.top + sy, bottom: r.bottom + sy, link: link || null });
+    });
+    if (mark) { var m = mark.getBoundingClientRect(); markY = m.top + m.height / 2; }
+    placeIndicator(current, true);
+  }
+
+  // ---------- the sliding glass pill ----------
+  var current = nav ? $('a[aria-current="page"]', nav) : null; // the work page marks "Showcase" in the HTML
+  var pageLink = current; // on other pages the pill stays on that page's link instead of following the scroll
+  var lockUntil = 0;
+  function placeIndicator(link, instant) {
+    if (!ind) return;
+    navLinks.forEach(function (a) { if (a !== link && a.getAttribute('aria-current') !== 'page') a.removeAttribute('aria-current'); });
+    if (!link) { ind.classList.remove('on'); return; }
+    if (link.getAttribute('aria-current') !== 'page') link.setAttribute('aria-current', 'location');
+    if (instant || !ind.classList.contains('on')) ind.classList.add('snap');
+    ind.style.setProperty('--x', link.offsetLeft + 'px');
+    ind.style.setProperty('--w', link.offsetWidth + 'px');
+    ind.classList.add('on');
+    if (ind.classList.contains('snap')) { void ind.offsetWidth; ind.classList.remove('snap'); }
+  }
+  function setCurrent(link, instant) {
+    if (link === current) return;
+    current = link;
+    placeIndicator(link, instant);
+  }
+
+  // ---------- one frame of scroll work ----------
   var tone = 'cream';
   var ticking = false;
-
+  function zoneAt(zones, y) {
+    for (var i = zones.length - 1; i >= 0; i--) if (y >= zones[i].top && y < zones[i].bottom) return zones[i];
+    return null;
+  }
   function frame() {
     ticking = false;
-    var y = window.scrollY || document.documentElement.scrollTop || 0;
+    var y = window.scrollY;
     if (turn) turn.style.transform = still() ? '' : 'rotate(' + (y * TURN_SPEED).toFixed(2) + 'deg)';
-    if (!mark) return;
-    var r = mark.getBoundingClientRect();
-    var next = 'cream';
-    var els = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    for (var i = 0; i < els.length; i++) {
-      var sec = els[i].closest && els[i].closest('[data-logo]');
-      if (sec) { next = sec.getAttribute('data-logo') === 'dark' ? 'rust' : 'cream'; break; }
-    }
+    var z = zoneAt(toneZones, y + markY);
+    var next = z ? z.tone : 'cream';
     if (next !== tone) {
       tone = next;
       toned.forEach(function (el) { el.setAttribute('data-tone', tone); });
     }
+    if (!pageLink && navZones.length && Date.now() > lockUntil) {
+      var nz = zoneAt(navZones, y + window.innerHeight / 2);
+      setCurrent(nz ? nz.link : null);
+    }
   }
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', onScroll);
+  var resizeTimer;
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { measure(); frame(); }, 120); });
+  window.addEventListener('load', function () { measure(); frame(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measure(); frame(); });
   if (rm && rm.addEventListener) rm.addEventListener('change', onScroll);
+  measure();
   frame();
 
   function spinMark(turns) {
     var spin = $('.mark .mk-spin');
     if (spin && spin.animate && !still()) {
+      spin.getAnimations && spin.getAnimations().forEach(function (a) { a.finish && a.finish(); });
       spin.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + 360 * turns + 'deg)' }],
         { duration: 1200, easing: 'cubic-bezier(.16,1,.3,1)' });
     }
   }
 
   // Top bar links land with the middle of the section in the middle of the screen.
-  function scrollToMiddle(el) {
+  function scrollToMiddle(el, instant) {
     var r = el.getBoundingClientRect();
     var max = document.documentElement.scrollHeight - window.innerHeight;
     var y = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
-    window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: still() ? 'auto' : 'smooth' });
+    window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: instant || still() ? 'auto' : 'smooth' });
   }
 
   document.addEventListener('click', function (e) {
@@ -66,14 +127,15 @@
     if (menuLink) { var d = menuLink.closest('details'); if (d) d.removeAttribute('open'); }
     var barLink = e.target.closest && e.target.closest('.navpill a, .mnav a');
     if (barLink) {
-      var id = (barLink.getAttribute('href') || '').slice(1);
-      var target = id && document.getElementById(id);
+      var href = barLink.getAttribute('href') || '';
+      var target = href.charAt(0) === '#' && document.getElementById(href.slice(1));
       if (target) {
         e.preventDefault();
+        if (barLink.closest('.navpill')) { lockUntil = Date.now() + 1100; setCurrent(barLink); }
         scrollToMiddle(target);
-        if (history.replaceState) history.replaceState(null, '', '#' + id);
+        if (history.replaceState) history.replaceState(null, '', href);
       }
-      return;
+      return; // links to other pages (work page -> home sections) follow normally
     }
     var m = e.target.closest && e.target.closest('.mark');
     if (!m) return;
@@ -82,6 +144,80 @@
     window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
     if (history.replaceState) history.replaceState(null, '', location.pathname);
   });
+
+  // Arriving from another page with #section: land mid-section too.
+  if (location.hash && /^#[\w-]+$/.test(location.hash)) {
+    var landing = document.getElementById(location.hash.slice(1));
+    if (landing && landing.tagName === 'SECTION') {
+      window.addEventListener('load', function () { setTimeout(function () { scrollToMiddle(landing, true); }, 0); });
+    }
+  }
+
+  // ---------- work page: filters and photo viewer ----------
+  var grid = $('.wgrid');
+  if (grid) {
+    var tiles = $$('.wtile', grid);
+    var chips = $$('[data-filter]');
+    chips.forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        var f = chip.getAttribute('data-filter');
+        chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
+        tiles.forEach(function (t) {
+          var show = f === 'all' || (' ' + t.getAttribute('data-tags') + ' ').indexOf(' ' + f + ' ') > -1;
+          t.hidden = !show;
+        });
+        measure();
+      });
+    });
+
+    var viewer = $('#viewer');
+    var vImg = viewer && $('img', viewer);
+    var vCap = viewer && $('figcaption', viewer);
+    var at = 0;
+    function visible() { return tiles.filter(function (t) { return !t.hidden; }); }
+    function openAt(i) {
+      var list = visible();
+      if (!list.length) return;
+      at = (i + list.length) % list.length;
+      var t = list[at], img = $('img', t);
+      vImg.src = t.getAttribute('data-full');
+      vImg.alt = img.alt;
+      vCap.textContent = ($('figcaption', t) || {}).textContent || '';
+      if (!viewer.open) viewer.showModal();
+    }
+    tiles.forEach(function (t) {
+      $('button', t).addEventListener('click', function () { openAt(visible().indexOf(t)); });
+    });
+    if (viewer) {
+      $('[data-prev]', viewer).addEventListener('click', function () { openAt(at - 1); });
+      $('[data-next]', viewer).addEventListener('click', function () { openAt(at + 1); });
+      $('[data-close]', viewer).addEventListener('click', function () { viewer.close(); });
+      viewer.addEventListener('click', function (e) { if (e.target === viewer) viewer.close(); });
+      viewer.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') openAt(at - 1);
+        if (e.key === 'ArrowRight') openAt(at + 1);
+      });
+    }
+  }
+
+  // ---------- visit counting (no cookies, no IP addresses) ----------
+  (function track() {
+    var h = location.hostname;
+    if (!/^(www\.)?apalilandscaping\.com$|github\.io$/.test(h)) return; // only the live site counts
+    if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl) return;
+    var fresh = false;
+    try { fresh = !sessionStorage.getItem('apali-v'); sessionStorage.setItem('apali-v', '1'); } catch (e) {}
+    var w = Math.min(screen.width, screen.height);
+    var device = /Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : (w >= 600 && w < 1024 && 'ontouchend' in document ? 'tablet' : 'desktop');
+    var send = function () {
+      fetch(SUPABASE_URL + '/rest/v1/rpc/track_view', {
+        method: 'POST', keepalive: true,
+        headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_path: location.pathname, p_referrer: document.referrer || '', p_device: device, p_new_session: fresh })
+      }).catch(function () {});
+    };
+    if (window.requestIdleCallback) requestIdleCallback(send, { timeout: 4000 }); else setTimeout(send, 1500);
+  })();
 
   // ---------- quote form ----------
   var stage = $('#quote .qstage');
@@ -194,7 +330,7 @@
     if (s.top < 60 || s.top + 200 > window.innerHeight) { stage.scrollIntoView({ block: 'center' }); s = stage.getBoundingClientRect(); }
     var m = markSvg.getBoundingClientRect();
     var x0 = s.left + Math.min(s.width, 640) / 2 - W / 2, y0 = s.top + Math.min(s.height, 340) / 2 - H / 2;
-    var x1 = m.left + m.width * 0.3875 - W / 2, y1 = m.top + m.height * 0.706 - H / 2;
+    var x1 = m.left + m.width * 0.5 - W / 2, y1 = m.top + m.height * 0.5 - H / 2;
     var T = function (x, y, sc, r) {
       return 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (sc * k0).toFixed(3) + ') rotate(' + r.toFixed(1) + 'deg)';
     };
