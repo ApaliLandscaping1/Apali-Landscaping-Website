@@ -10,6 +10,7 @@ const NOTIFY_EMAIL = "aidan@apalilandscaping.com";
 const ALLOWED_ORIGINS = [
   "https://apalilandscaping.com",
   "https://www.apalilandscaping.com",
+  "https://apalilandscaping1.github.io", // GitHub Pages
 ];
 const SERVICES = [
   "A new garden",

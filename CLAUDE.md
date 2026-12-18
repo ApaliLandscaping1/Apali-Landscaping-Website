@@ -29,7 +29,7 @@ If any is missing, do not remove it from the page or swap in a stock photo: tell
 ## Quote form
 One question at a time: service, then name, then email or phone (only one needed; never show red errors; Send stays disabled until one is valid).
 On success a letter is stamped with the logo and flies into the top-left mark.
-`QUOTE_ENDPOINT` in `main.js` points at the Supabase function. Its CORS allows apalilandscaping.com, www.apalilandscaping.com and localhost: add any other host (e.g. a Vercel preview URL) to `ALLOWED_ORIGINS` and redeploy if you test elsewhere.
+`QUOTE_ENDPOINT` in `main.js` points at the Supabase function. Its CORS allows apalilandscaping.com, www.apalilandscaping.com, apalilandscaping1.github.io (GitHub Pages) and localhost: add any other host (e.g. a Vercel preview URL) to `ALLOWED_ORIGINS` and redeploy if you test elsewhere.
 
 ## Secrets the function needs (set in Supabase, never commit)
 TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, RESEND_API_KEY, optional RESEND_FROM.
