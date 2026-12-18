@@ -1,0 +1,29 @@
+# Apali Landscaping website
+
+Marketing site for Apali Landscaping, a student-run, all-electric landscaping company in Decatur, Georgia.
+Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.com, Instagram @apali.atl.
+
+## What is here
+- `index.html`, `styles.css`, `main.js`: a static site, no build step. Open `index.html` or serve the folder.
+- `assets/`: photos, the hand-drawn line/edge/frame SVG masks, and the brand logo SVGs (`apali-mark.svg`, `apali-full-logo.svg`).
+- `supabase/`: backend for the quote form. Project ref `uarusgwawweptxloavqb`.
+  - `migrations/`: the `quote_requests` table (RLS on, no public policies).
+  - `functions/submit-quote/`: validates a request, saves it, then texts +14042135373 (Twilio) and emails aidan@apalilandscaping.com (Resend).
+
+## Brand rules (keep these)
+- Palette only: forest #3a4936, moss #546c4e, sage #678364, lichen #d8de96, cream #f2dccc, clay #a05e49, rust #8b432a. All colours go through the tokens in `styles.css :root`.
+- Type: Instrument Serif (stand-in for the brand font Grandia) for headings, Helvetica Neue Light for body.
+- The logo paths are the owner's own artwork: never redraw or edit them.
+- Hand-drawn feel everywhere except the hero: rough section edges (`.ske`), pencil rules (`.skl`), uneven photo edges (`.skimg`), sketchy buttons (`.skb`). Keep it subtle and professional.
+- The sun mark is fixed top left, turns on scroll, swaps cream/rust by section (`data-logo` on sections), and spins + scrolls to top on click.
+- Pivot: natural gardens, native plantings and hardscapes first; mowing is a smaller "ongoing care" mention. Always push all-electric.
+- Never invent reviews, numbers or claims. Reviews on the page are real and quoted word for word.
+
+## Quote form
+One question at a time: service, then name, then email or phone (only one needed; never show red errors; Send stays disabled until one is valid).
+On success a letter is stamped with the logo and flies into the top-left mark.
+`QUOTE_ENDPOINT` in `main.js` points at the Supabase function. Its CORS allows apalilandscaping.com, www.apalilandscaping.com and localhost: add any other host (e.g. a Vercel preview URL) to `ALLOWED_ORIGINS` and redeploy if you test elsewhere.
+
+## Secrets the function needs (set in Supabase, never commit)
+TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, RESEND_API_KEY, optional RESEND_FROM.
+Without them, requests still save; the text/email are skipped and `text_sent` / `email_sent` stay false.
