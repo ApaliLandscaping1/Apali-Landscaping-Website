@@ -361,3 +361,7 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .rz-mini{gap:9px;margin:2px 0 0}
 .rz-mini svg{width:34px;height:34px}
 @media (max-width:760px){.rz-stars{--S:64px;--G:8px}.rz-mini svg{width:28px;height:28px}}
+
+/* Sketch-style stars: a loose marker fill, pencil hatching, two overshooting outlines (drawn in the #st symbols) */
+.rz-stars svg,.rz-mini svg{fill:none}
+.rz-mini{--l1:1.3px;--l2:.9px;--ho:0}
