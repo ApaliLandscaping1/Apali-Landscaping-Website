@@ -166,3 +166,34 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .qz-foot{font-size:14px;color:var(--moss)}
 @media (max-width:760px){.qz-in{padding:96px 14px 28px}.qz-card{gap:16px}.qrow{padding:13px 2px}}
 #quote .qpair{grid-template-columns:minmax(0,1fr) !important;gap:20px !important}#quote .qin{font-size:clamp(22px,2vw,28px)}
+/* showcase: scrolling down slides a row of services sideways, a pencil line tracks progress */
+.hs-stage{position:sticky;top:0;height:100svh;min-height:600px;overflow:hidden}
+.hs-head{position:absolute;z-index:2;left:clamp(24px,6vw,96px);top:clamp(104px,14vh,140px);font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--rust)}
+.hs-track{position:absolute;left:0;top:0;bottom:0;display:flex;align-items:center;gap:clamp(56px,8vw,140px);padding:clamp(150px,20vh,190px) clamp(24px,6vw,96px) clamp(80px,12vh,120px);will-change:transform}
+.hs-panel{flex:none;display:flex;align-items:flex-end;gap:clamp(24px,3vw,44px)}
+.hs-img{display:block;height:min(58svh,620px);width:auto;aspect-ratio:4/5;object-fit:cover;transform:rotate(-1.4deg)}
+.hs-panel:nth-child(2) .hs-img{transform:rotate(1.2deg)}
+.hs-txt{width:clamp(220px,21vw,320px);display:flex;flex-direction:column;gap:14px;padding-bottom:6px}
+.hs-n{font-family:var(--sans);font-size:13px;letter-spacing:.14em;color:var(--rust)}
+.hs-txt h3{font-size:clamp(36px,3.6vw,58px);line-height:1;letter-spacing:-.015em}
+.hs-txt p{font-size:17px;line-height:1.55}
+.hs-end{flex:none;display:flex;align-items:center;gap:22px;padding-right:clamp(24px,6vw,96px);font-family:var(--serif);font-size:clamp(44px,5vw,80px);line-height:.98;letter-spacing:-.015em;color:var(--rust);text-decoration:none}
+.hs-arrow{font-family:var(--sans);font-size:.6em;transition:transform .4s var(--ease)}.hs-end:hover .hs-arrow{transform:translateX(12px)}
+.hs-bar{position:absolute;left:clamp(24px,6vw,96px);right:clamp(24px,6vw,96px);bottom:clamp(28px,5vh,48px);height:6px;background:color-mix(in srgb,var(--forest) 16%,transparent);-webkit-mask:var(--m-rule) 0 50%/100% 100% no-repeat;mask:var(--m-rule) 0 50%/100% 100% no-repeat}
+.hs-bar i{position:absolute;inset:0;background:var(--forest);transform:scaleX(0);transform-origin:0 50%}
+@media (max-width:760px){.hs-panel{flex-direction:column;align-items:flex-start;gap:20px}.hs-img{height:50svh}.hs-txt{width:72vw}.hs-txt h3{font-size:36px}.hs-track{padding-top:150px;gap:56px}}
+.hs-still .hs-stage{position:relative;height:auto;min-height:0;overflow:visible}.hs-still .hs-track{position:relative;flex-direction:column;align-items:flex-start;padding:clamp(150px,18vh,190px) var(--gutter) 96px}.hs-still .hs-bar{display:none}
+/* electric: the jagged noise line of a gas engine flattens to a calm line as you scroll */
+.ez-stage{position:sticky;top:0;height:100svh;min-height:600px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(16px,2.6vh,26px);padding:110px var(--gutter) 60px;text-align:center}
+.ez-kicker{font-family:var(--sans);font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--lichen)}
+.ez-h{font-size:clamp(52px,8.4vw,150px);line-height:.95;letter-spacing:-.02em}
+.ez-wave{position:relative;width:min(1100px,92vw);height:clamp(90px,15vh,150px);margin:2vh 0}
+.ez-wave svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform-origin:50% 50%;will-change:transform}
+.ez-wave path{fill:none;stroke:var(--cream);stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke;animation:buzz .14s steps(2) infinite}
+.ez-w2 path{stroke:var(--lichen);opacity:.55;animation-delay:-.07s}
+@keyframes buzz{50%{transform:translateY(3px)}}
+.ez-line{max-width:42ch;font-size:clamp(17px,1.4vw,20px);line-height:1.6;opacity:0}
+.ez-photo{position:absolute;right:clamp(16px,6vw,96px);bottom:clamp(24px,8vh,80px);width:clamp(110px,12vw,190px);aspect-ratio:3/4;object-fit:cover;opacity:0;transform:rotate(5deg) translate3d(0,40px,0)}
+@media (max-width:760px){.ez-photo{width:26vw;bottom:3vh;right:5vw}}
+.ez-still{height:auto !important}.ez-still .ez-stage{position:relative;height:auto;min-height:100svh}.ez-still .ez-line,.ez-still .ez-photo{opacity:1}.ez-still .ez-wave svg{transform:scaleY(.04)}.ez-still .ez-wave path{animation:none}
+@media (prefers-reduced-motion:reduce){.ez-wave path{animation:none}}

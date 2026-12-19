@@ -156,3 +156,71 @@
   window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
   window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
 })();
+
+// Showcase: pinned while the row of services slides sideways; the section's height is set from the row's width.
+(function () {
+  var sec = document.querySelector('.hs');
+  if (!sec) return;
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm && rm.matches) { sec.classList.add('hs-still'); return; }
+  var track = sec.querySelector('.hs-track'), bar = sec.querySelector('.hs-bar i');
+  var top = 0, dist = 1, slide = 0, ticking = false, last = -1;
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function measure() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    slide = Math.max(0, track.scrollWidth - vw);
+    sec.style.height = Math.round(vh + slide + vh * 0.35) + 'px'; // a short hold at each end
+    top = sec.getBoundingClientRect().top + window.scrollY;
+    dist = Math.max(1, sec.offsetHeight - vh);
+  }
+  function frame() {
+    ticking = false;
+    var p = clamp((window.scrollY - top) / dist);
+    if (p === last) return;
+    last = p;
+    var q = clamp((p - 0.1) / 0.8);
+    track.style.transform = 'translate3d(' + (-slide * q).toFixed(1) + 'px,0,0)';
+    bar.style.transform = 'scaleX(' + q.toFixed(4) + ')';
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  function remeasure() { measure(); last = -1; onScroll(); window.dispatchEvent(new Event('layoutchange')); }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', remeasure);
+  window.addEventListener('load', remeasure);
+})();
+
+// Electric: pinned; the jagged "engine noise" line flattens to a calm line, then the reason and a photo settle in.
+(function () {
+  var sec = document.querySelector('.ez');
+  if (!sec) return;
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm && rm.matches) { sec.classList.add('ez-still'); return; }
+  var waves = sec.querySelectorAll('.ez-wave svg'), line = sec.querySelector('.ez-line'), photo = sec.querySelector('.ez-photo');
+  var top = 0, dist = 1, ticking = false, last = -1;
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ease(x) { return x * x * (3 - 2 * x); }
+  function measure() { top = sec.getBoundingClientRect().top + window.scrollY; dist = Math.max(1, sec.offsetHeight - window.innerHeight); }
+  function frame() {
+    ticking = false;
+    var p = clamp((window.scrollY - top) / dist);
+    if (p === last) return;
+    last = p;
+    var a = 1 - 0.97 * ease(clamp((p - 0.08) / 0.55));
+    waves[0].style.transform = 'scaleY(' + (a * 0.8).toFixed(3) + ')';
+    waves[1].style.transform = 'scaleY(' + a.toFixed(3) + ')';
+    var l = ease(clamp((p - 0.6) / 0.15));
+    line.style.opacity = l.toFixed(3);
+    line.style.transform = 'translate3d(0,' + (18 * (1 - l)).toFixed(1) + 'px,0)';
+    var f = ease(clamp((p - 0.7) / 0.15));
+    photo.style.opacity = f.toFixed(3);
+    photo.style.transform = 'rotate(5deg) translate3d(0,' + (40 * (1 - f)).toFixed(1) + 'px,0)';
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
+  window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
+  window.addEventListener('layoutchange', function () { measure(); last = -1; onScroll(); });
+})();
+
