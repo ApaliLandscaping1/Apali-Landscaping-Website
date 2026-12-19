@@ -196,7 +196,8 @@
   if (!sec) return;
   var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   if (rm && rm.matches) { sec.classList.add('ez-still'); return; }
-  var waves = sec.querySelectorAll('.ez-wave svg'), line = sec.querySelector('.ez-line'), photo = sec.querySelector('.ez-photo');
+  var waves = sec.querySelectorAll('.ez-wave svg'), end = sec.querySelector('.ez-end');
+  var head = sec.querySelector('.ez-head');
   var top = 0, dist = 1, ticking = false, last = -1;
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function ease(x) { return x * x * (3 - 2 * x); }
@@ -206,15 +207,17 @@
     var p = clamp((window.scrollY - top) / dist);
     if (p === last) return;
     last = p;
-    var a = 1 - 0.97 * ease(clamp((p - 0.08) / 0.55));
-    waves[0].style.transform = 'scaleY(' + (a * 0.8).toFixed(3) + ')';
-    waves[1].style.transform = 'scaleY(' + a.toFixed(3) + ')';
-    var l = ease(clamp((p - 0.6) / 0.15));
-    line.style.opacity = l.toFixed(3);
-    line.style.transform = 'translate3d(0,' + (18 * (1 - l)).toFixed(1) + 'px,0)';
-    var f = ease(clamp((p - 0.7) / 0.15));
-    photo.style.opacity = f.toFixed(3);
-    photo.style.transform = 'rotate(5deg) translate3d(0,' + (40 * (1 - f)).toFixed(1) + 'px,0)';
+    var a = 1 - 0.98 * ease(clamp((p - 0.08) / 0.5));
+    // once it is flat the line fades away completely, leaving room for the closing lines
+    var o = 1 - ease(clamp((p - 0.55) / 0.12));
+    for (var i = 0; i < 2; i++) {
+      waves[i].style.transform = 'scaleY(' + (a * (i ? 1 : 0.8)).toFixed(3) + ')';
+      waves[i].style.opacity = o.toFixed(3);
+    }
+    var f = ease(clamp((p - 0.62) / 0.16));
+    end.style.opacity = f.toFixed(3);
+    end.style.transform = 'translate3d(0,' + (24 * (1 - f)).toFixed(1) + 'px,0)';
+    head.style.transform = 'translate3d(0,' + (-28 * f).toFixed(1) + 'px,0)';
   }
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
   measure(); frame();

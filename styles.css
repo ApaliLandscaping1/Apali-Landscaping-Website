@@ -192,8 +192,13 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .ez-wave path{fill:none;stroke:var(--cream);stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke;animation:buzz .14s steps(2) infinite}
 .ez-w2 path{stroke:var(--lichen);opacity:.55;animation-delay:-.07s}
 @keyframes buzz{50%{transform:translateY(3px)}}
-.ez-line{max-width:42ch;font-size:clamp(17px,1.4vw,20px);line-height:1.6;opacity:0}
-.ez-photo{position:absolute;right:clamp(16px,6vw,96px);bottom:clamp(24px,8vh,80px);width:clamp(110px,12vw,190px);aspect-ratio:3/4;object-fit:cover;opacity:0;transform:rotate(5deg) translate3d(0,40px,0)}
-@media (max-width:760px){.ez-photo{width:26vw;bottom:3vh;right:5vw}}
-.ez-still{height:auto !important}.ez-still .ez-stage{position:relative;height:auto;min-height:100svh}.ez-still .ez-line,.ez-still .ez-photo{opacity:1}.ez-still .ez-wave svg{transform:scaleY(.04)}.ez-still .ez-wave path{animation:none}
+.ez-still{height:auto !important}.ez-still .ez-stage{position:relative;height:auto;min-height:100svh}.ez-still .ez-end{opacity:1;transform:none}.ez-still .ez-wave{display:none}.ez-still .ez-wave svg{transform:scaleY(.04)}.ez-still .ez-wave path{animation:none}
 @media (prefers-reduced-motion:reduce){.ez-wave path{animation:none}}
+.ez-end{display:flex;align-items:center;justify-content:center;gap:clamp(28px,4vw,56px);max-width:760px;opacity:0;text-align:left}
+.ez-photo{flex:none;width:clamp(150px,14vw,210px);aspect-ratio:3/4;object-fit:cover;transform:rotate(-3deg)}
+.ez-txt{display:flex;flex-direction:column;gap:14px;max-width:34ch}
+.ez-txt p{font-size:clamp(18px,1.5vw,22px);line-height:1.5}
+.ez-sub{font-family:var(--serif);color:var(--lichen)}
+@media (max-width:760px){.ez-end{flex-direction:column;gap:22px;text-align:center}.ez-txt{align-items:center}.ez-photo{width:34vw}}
+.ez-mid{display:grid;place-items:center;width:100%}.ez-mid>*{grid-area:1/1}
+.tb .hb-bg{filter:none}
