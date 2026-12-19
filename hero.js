@@ -227,3 +227,62 @@
   window.addEventListener('layoutchange', function () { measure(); last = -1; onScroll(); });
 })();
 
+// Reveals, parallax photos, the reviews scene and the contact photo settle. Transform/opacity only.
+(function () {
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var still = rm && rm.matches;
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ease(x) { return x * x * (3 - 2 * x); }
+
+  // rise into place once, when a fifth of the element is on screen
+  var rvs = $$('.rv');
+  if (still || !('IntersectionObserver' in window)) rvs.forEach(function (el) { el.classList.add('in'); });
+  else {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { threshold: 0.2 });
+    rvs.forEach(function (el) { io.observe(el); });
+  }
+  if (still) { var r = document.querySelector('.rz'); if (r) r.classList.add('rz-still'); return; }
+
+  var par = $$('[data-par]'), rz = document.querySelector('.rz'), qs = rz ? $$('.rz-q') : [], dots = rz ? $$('.rz-dots i') : [];
+  var ct = document.querySelector('.ct'), ctImg = ct && ct.querySelector('.ct-img');
+  var rzTop = 0, rzDist = 1, vh = 1, ticking = false;
+  function measure() {
+    vh = window.innerHeight;
+    if (rz) { rzTop = rz.getBoundingClientRect().top + window.scrollY; rzDist = Math.max(1, rz.offsetHeight - vh); }
+  }
+  function frame() {
+    ticking = false;
+    // parallax: offset by how far the photo's centre is from the screen's centre
+    for (var i = 0; i < par.length; i++) {
+      var b = par[i].getBoundingClientRect();
+      if (b.bottom < -200 || b.top > vh + 200) continue;
+      var d = (b.top + b.height / 2 - vh / 2) * parseFloat(par[i].getAttribute('data-par'));
+      par[i].style.transform = 'translate3d(0,' + d.toFixed(1) + 'px,0)' + (par[i].classList.contains('ab-a') ? ' rotate(-2deg)' : '');
+    }
+    if (rz) {
+      var p = clamp((window.scrollY - rzTop) / rzDist), n = qs.length, seg = 1 / n;
+      for (var j = 0; j < n; j++) {
+        var c = (j + 0.5) * seg, x = (p - c) / seg;                 // -0.5..0.5 while this quote is the current one
+        // fully shown through most of its slot, a quick hand-off at the edges so two quotes never sit on top of each other
+        var o = j === 0 && x < 0 ? 1 : j === n - 1 && x > 0 ? 1 : clamp((0.5 - Math.abs(x)) / 0.14);
+        qs[j].style.opacity = ease(o).toFixed(3);
+        qs[j].style.transform = 'translate3d(0,' + (-x * 40).toFixed(1) + 'px,0)';
+        qs[j].style.visibility = o > 0.01 ? 'visible' : 'hidden';
+        if (dots[j]) dots[j].classList.toggle('on', Math.abs(x) <= 0.5 || (j === 0 && x < 0) || (j === n - 1 && x > 0));
+      }
+    }
+    if (ctImg) {
+      var cb = ct.getBoundingClientRect();
+      var k = clamp((vh - cb.top) / (vh + cb.height * 0.5));
+      ctImg.style.transform = 'scale(' + (1.14 - 0.14 * ease(k)).toFixed(4) + ')';
+    }
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  ['resize', 'load', 'layoutchange'].forEach(function (ev) { window.addEventListener(ev, function () { measure(); onScroll(); }); });
+})();
+
