@@ -98,15 +98,14 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 @media (prefers-reduced-motion:reduce){.mn,.mn.open{transition:visibility 0s;transform:none}.mn:not(.open){visibility:hidden}.mn-links a,.mn.open .mn-links a,.mn-side,.mn.open .mn-side{transform:none;transition:none;opacity:1}}
 /* hand-drawn buttons: a wobbly cream shape (three takes that "boil" on hover), body font, the sun mark as the icon */
 .tb{position:fixed;z-index:62;top:37px;right:clamp(16px,2.6vw,34px);display:flex;align-items:center;gap:12px}
-.hb{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;background:none;padding:0 22px 0 18px;height:46px;font-family:var(--sans);font-size:15px;font-weight:400;letter-spacing:.01em;line-height:1;color:var(--forest);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .35s ease,opacity .3s ease,transform .3s var(--ease)}
+.hb{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;background:none;padding:0 22px;height:46px;font-family:var(--sans);font-size:15px;font-weight:400;letter-spacing:.01em;line-height:1;color:var(--forest);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .35s ease,opacity .3s ease,transform .3s var(--ease)}
 .hb-bg{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;fill:var(--cream);filter:drop-shadow(0 8px 18px color-mix(in srgb,var(--forest) 30%,transparent));transition:fill .35s ease}
 .hb-bg path+path{opacity:0}
 .hb:hover .hb-bg path{animation:boil .45s steps(1) infinite}.hb:hover .hb-bg path:nth-child(2){animation-delay:-.3s}.hb:hover .hb-bg path:nth-child(3){animation-delay:-.15s}
 @keyframes boil{0%{opacity:1}33.3%{opacity:0}}
-.hb-sun{width:17px;height:17px;flex:none;fill:var(--rust);transition:transform .6s var(--ease)}
-.hb:hover .hb-sun{transform:rotate(72deg)}.hb:active{transform:scale(.97)}
-.hb-big{height:54px;padding:0 28px 0 22px;font-size:16px}.hb-big .hb-sun{width:19px;height:19px}
-.hb[data-tone="rust"]{color:var(--cream)}.hb[data-tone="rust"] .hb-bg{fill:var(--forest);filter:none}.hb[data-tone="rust"] .hb-sun{fill:var(--lichen)}
+.hb:active{transform:scale(.97)}
+.hb-big{height:54px;padding:0 30px;font-size:16px}
+.hb[data-tone="rust"]{color:var(--cream)}.hb[data-tone="rust"] .hb-bg{fill:var(--forest);filter:none}
 .hb-link{position:relative;padding:8px 2px;font-family:var(--sans);font-size:16px;font-weight:400;color:var(--cream);text-decoration:none;text-shadow:0 1px 14px color-mix(in srgb,var(--forest) 70%,transparent)}
 .hb-link::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:5px;background:currentColor;-webkit-mask:var(--m-rule) 0 50%/100% 100% no-repeat;mask:var(--m-rule) 0 50%/100% 100% no-repeat;transform-origin:0 50%;transition:transform .5s var(--ease)}
 .hb-link:hover::after{transform:scaleX(.35)}
@@ -118,6 +117,8 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .menu-open .tb-burger i:first-child{width:20px;transform:translateY(4.5px) rotate(45deg)}.menu-open .tb-burger i:last-child{width:20px;left:0;transform:translateY(-4.5px) rotate(-45deg)}
 .menu-open .tb-menu{color:var(--forest)}.menu-open .tb-menu .hb-bg{fill:var(--cream);filter:none}
 .menu-open .tb-quote,.at-hero .tb-quote{opacity:0;pointer-events:none;transform:translateY(-6px)}
-@media (max-width:760px){.mn-in{grid-template-columns:1fr;align-content:end;gap:36px}.tb{top:30px;gap:10px}.tb-quote{height:42px;padding:0 16px 0 14px;font-size:14px}.tb-menu{width:46px;height:46px}.hb-big{height:50px;font-size:15px}}
-@media (hover:none){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}.hb:hover .hb-sun{transform:none}}
+@media (max-width:760px){.mn-in{grid-template-columns:1fr;align-content:end;gap:36px}.tb{top:30px;gap:10px}.tb-quote{height:42px;padding:0 18px;font-size:14px}.tb-menu{width:46px;height:46px}.hb-big{height:50px;font-size:15px}}
+@media (hover:none){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}.hb:hover }
 @media (prefers-reduced-motion:reduce){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}}
+/* one sun on screen at a time: the corner mark waits until the hero wordmark (with its own sun) is gone */
+.mark{transition:color .4s ease,opacity .4s ease}.at-hero .mark{opacity:0;pointer-events:none}
