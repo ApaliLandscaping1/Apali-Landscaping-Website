@@ -119,6 +119,8 @@
     var r = el.getBoundingClientRect();
     var max = document.documentElement.scrollHeight - window.innerHeight;
     var y = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
+    // pinned scenes that finish with their content (the quote form) land on their last screen instead
+    if (el.getAttribute('data-land') === 'end' && !still()) y = window.scrollY + r.bottom - window.innerHeight;
     window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: instant || still() ? 'auto' : 'smooth' });
   }
 
@@ -160,7 +162,7 @@
   });
 
   document.addEventListener('click', function (e) {
-    var barLink = e.target.closest && e.target.closest('.mn a, .tb-quote');
+    var barLink = e.target.closest && e.target.closest('.mn a, .tb-quote, a[href="#quote"]');
     if (barLink) {
       var href = barLink.getAttribute('href') || '';
       var target = href.charAt(0) === '#' && document.getElementById(href.slice(1));

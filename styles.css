@@ -116,7 +116,7 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .tb-burger i:first-child{top:0;width:20px;transform:rotate(-2deg)}.tb-burger i:last-child{bottom:0;width:14px;left:3px;transform:rotate(1.5deg)}
 .menu-open .tb-burger i:first-child{width:20px;transform:translateY(4.5px) rotate(45deg)}.menu-open .tb-burger i:last-child{width:20px;left:0;transform:translateY(-4.5px) rotate(-45deg)}
 .menu-open .tb-menu{color:var(--forest)}.menu-open .tb-menu .hb-bg{fill:var(--cream);filter:none}
-.menu-open .tb-quote,.at-hero .tb-quote{opacity:0;pointer-events:none;transform:translateY(-6px)}
+.menu-open .tb-quote,.at-hero .tb-quote,.at-quote .tb-quote{opacity:0;pointer-events:none;transform:translateY(-6px)}
 @media (max-width:760px){.mn-in{grid-template-columns:1fr;align-content:end;gap:36px}.tb{top:30px;gap:10px}.tb-quote{height:42px;padding:0 18px;font-size:14px}.tb-menu{width:46px;height:46px}.hb-big{height:50px;font-size:15px}}
 @media (hover:none){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}.hb:hover }
 @media (prefers-reduced-motion:reduce){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}}
@@ -133,3 +133,26 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .cz-sub p{font-size:clamp(17px,1.4vw,20px);line-height:1.6}
 @media (max-width:760px){.cz-h{max-width:9ch}.cz-sub{max-width:66vw}.cz-sub p{font-size:16px}.cz-ph{width:24vw !important}.cz-ph[style*="left"]{left:-7vw !important}.cz-ph[style*="right"]{right:-7vw !important}}
 .cz-still{height:auto !important}.cz-still .cz-stage{position:relative;height:auto;min-height:0;overflow:visible}.cz-still .cz-ph{display:none}.cz-still .cz-copy{padding:clamp(104px,13vw,184px) var(--gutter) clamp(88px,10vw,144px)}.cz-still .cz-h .w{opacity:1}.cz-still .cz-sub{opacity:1;transform:none}
+/* quote scene: a garden photo grows from a small print into the whole screen, goes dusk-green, and the form rises in */
+.qz-stage{position:sticky;top:0;height:100svh;min-height:600px;overflow:hidden;background:var(--cream)}
+.qz-photo{position:absolute;inset:0;transform:scale(.3) rotate(-3deg);will-change:transform}
+.qz-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
+.qz-shade{position:absolute;inset:0;background:var(--forest);opacity:0;pointer-events:none}
+.qz-in{position:relative;z-index:2;height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:clamp(22px,3.4vh,34px);padding:120px var(--gutter) 64px;opacity:0;visibility:hidden}
+.qz-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:0}
+.qz-kicker{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--lichen)}
+.qz-prog{font-family:var(--sans);font-size:14px;letter-spacing:.06em;color:color-mix(in srgb,var(--cream) 70%,transparent)}
+.qz-q,#quote .qstep label[for="q-name"],#quote .qstep h3{font-family:var(--serif);font-size:clamp(34px,3.8vw,58px) !important;line-height:1.05 !important;letter-spacing:-.01em}
+#quote .qstep{display:flex;flex-direction:column;gap:clamp(22px,3vh,30px)}
+#quote .qstep[hidden]{display:none}
+.qz-chips{display:flex;flex-wrap:wrap;gap:12px 10px}
+.qchip{color:var(--cream);height:50px;padding:0 22px}
+.qchip .hb-bg{fill:transparent;stroke:color-mix(in srgb,var(--cream) 75%,transparent);stroke-width:1.4;vector-effect:non-scaling-stroke;filter:none}
+.qchip .hb-bg path{vector-effect:non-scaling-stroke}
+.qchip[aria-pressed="true"]{color:var(--forest)}.qchip[aria-pressed="true"] .hb-bg{fill:var(--cream);stroke:var(--cream)}
+.qgo{height:52px;padding:0 30px}.qgo .hb-bg{filter:none}
+.hb:disabled{opacity:.35;cursor:not-allowed}.hb:disabled:hover .hb-bg path{animation:none}.hb:disabled:hover .hb-bg path+path{opacity:0}
+.qz-foot{font-size:15px;color:color-mix(in srgb,var(--cream) 70%,transparent)}
+#quote .qin{color:var(--cream)}#quote .qin::placeholder{color:color-mix(in srgb,var(--cream) 45%,transparent)}#quote .qline{background:var(--cream)}
+@media (max-width:760px){.qz-in{padding:110px var(--gutter) 40px}.qchip{height:46px;padding:0 18px;font-size:15px}}
+.qz-still{height:auto !important}.qz-still .qz-stage{position:relative;height:auto;min-height:100svh}.qz-still .qz-photo{transform:none}.qz-still .qz-shade{opacity:.84}.qz-still .qz-in{opacity:1;visibility:visible;min-height:100svh}

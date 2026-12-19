@@ -114,3 +114,45 @@
   window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
   window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
 })();
+
+// Quote scene: a garden photo starts as a small tilted print on cream and grows to fill the screen,
+// the forest shade comes over it, then the form rises in. Links to #quote land at the end (data-land).
+(function () {
+  var sec = document.querySelector('.qz');
+  if (!sec) return;
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm && rm.matches) { sec.classList.add('qz-still'); return; }
+  var photo = sec.querySelector('.qz-photo');
+  var shade = sec.querySelector('.qz-shade');
+  var inner = sec.querySelector('.qz-in');
+  var top = 0, dist = 1, small = 0.3, ticking = false, last = -1;
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ease(x) { return x * x * (3 - 2 * x); }
+  function measure() {
+    top = sec.getBoundingClientRect().top + window.scrollY;
+    dist = Math.max(1, sec.offsetHeight - window.innerHeight);
+    small = window.innerWidth < 760 ? 0.52 : 0.28;
+  }
+  function frame() {
+    ticking = false;
+    var raw = (window.scrollY - top) / dist;
+    // the top bar's quote button would point at the form you're already looking at
+    document.documentElement.classList.toggle('at-quote', raw > 0.62 && raw < 1 + 0.5 * window.innerHeight / dist);
+    var p = clamp(raw);
+    if (p === last) return;
+    last = p;
+    var g = ease(clamp(p / 0.5));
+    var s = small + (1.06 - small) * g; // ends a touch past full so the torn print edge sits off screen
+    photo.style.transform = 'scale(' + s.toFixed(4) + ') rotate(' + (-3 * (1 - g)).toFixed(2) + 'deg)';
+    shade.style.opacity = (0.84 * ease(clamp((p - 0.32) / 0.25))).toFixed(3);
+    var f = ease(clamp((p - 0.55) / 0.2));
+    inner.style.opacity = f.toFixed(3);
+    inner.style.visibility = f > 0.01 ? 'visible' : 'hidden';
+    inner.style.transform = 'translate3d(0,' + (30 * (1 - f)).toFixed(1) + 'px,0)';
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
+  window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
+})();
