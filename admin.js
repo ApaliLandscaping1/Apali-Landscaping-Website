@@ -5,6 +5,8 @@
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+window.__apaliAdminStarted = true;
+
 const SUPABASE_URL = 'https://uarusgwawweptxloavqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_MG81K0KJ-y_zMZSD24x5Dw_N-nzYNcF';
 const db = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, detectSessionInUrl: true } });

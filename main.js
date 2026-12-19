@@ -172,7 +172,6 @@
 
     var viewer = $('#viewer');
     var vImg = viewer && $('img', viewer);
-    var vCap = viewer && $('figcaption', viewer);
     var at = 0;
     function visible() { return tiles.filter(function (t) { return !t.hidden; }); }
     function openAt(i) {
@@ -182,7 +181,6 @@
       var t = list[at], img = $('img', t);
       vImg.src = t.getAttribute('data-full');
       vImg.alt = img.alt;
-      vCap.textContent = ($('figcaption', t) || {}).textContent || '';
       if (!viewer.open) viewer.showModal();
     }
     tiles.forEach(function (t) {
