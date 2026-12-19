@@ -41,6 +41,8 @@
     var p = clamp((window.scrollY - top) / dist);
     if (p === last) return;
     last = p;
+    // the top bar's quote button waits until the hero's own one has lifted away
+    document.documentElement.classList.toggle('at-hero', p < 0.12);
 
     var c = ease(span(p, 0, 0.2));
     copy.style.opacity = 1 - c;

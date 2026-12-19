@@ -122,24 +122,63 @@
     window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: instant || still() ? 'auto' : 'smooth' });
   }
 
+  // ---------- the menu: a full-screen panel that drops from the top ----------
+  var menu = $('#menu');
+  var menuBtn = $('.tb-menu');
+  var menuOpen = false;
+  function openMenu() {
+    if (!menu || menuOpen) return;
+    menuOpen = true;
+    menu.classList.add('open');
+    document.documentElement.classList.add('menu-open');
+    document.documentElement.style.overflow = 'hidden';
+    menuBtn.setAttribute('aria-expanded', 'true');
+    $('.tb-label', menuBtn).textContent = 'Close';
+    // focus the panel itself (not a link) so keyboard users start inside without a ring flashing on the first link
+    var panel = $('.mn-in', menu);
+    if (panel) setTimeout(function () { panel.focus({ preventScroll: true }); }, still() ? 0 : 350);
+  }
+  function closeMenu(refocus) {
+    if (!menu || !menuOpen) return;
+    menuOpen = false;
+    menu.classList.remove('open');
+    document.documentElement.classList.remove('menu-open');
+    document.documentElement.style.overflow = '';
+    menuBtn.setAttribute('aria-expanded', 'false');
+    $('.tb-label', menuBtn).textContent = 'Menu';
+    if (refocus) menuBtn.focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!menuOpen) return;
+    if (e.key === 'Escape') { closeMenu(true); return; }
+    if (e.key === 'Tab') { // keep focus inside the menu and its button
+      var f = [menuBtn].concat($$('a', menu));
+      var i = f.indexOf(document.activeElement); // -1 while the panel itself has focus
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+
   document.addEventListener('click', function (e) {
-    var menuLink = e.target.closest && e.target.closest('.mnav a');
-    if (menuLink) { var d = menuLink.closest('details'); if (d) d.removeAttribute('open'); }
-    var barLink = e.target.closest && e.target.closest('.navpill a, .mnav a');
+    var barLink = e.target.closest && e.target.closest('.mn a, .tb-quote');
     if (barLink) {
       var href = barLink.getAttribute('href') || '';
       var target = href.charAt(0) === '#' && document.getElementById(href.slice(1));
+      var fromMenu = !!barLink.closest('.mn');
+      if (fromMenu) closeMenu(false);
       if (target) {
         e.preventDefault();
-        if (barLink.closest('.navpill')) { lockUntil = Date.now() + 1100; setCurrent(barLink); }
-        scrollToMiddle(target);
+        // let the menu start lifting before the page moves underneath it
+        setTimeout(function () { scrollToMiddle(target); }, fromMenu && !still() ? 260 : 0);
         if (history.replaceState) history.replaceState(null, '', href);
       }
       return; // links to other pages (work page -> home sections) follow normally
     }
+    if (e.target.closest && e.target.closest('.tb-menu')) { menuOpen ? closeMenu(true) : openMenu(); return; }
     var m = e.target.closest && e.target.closest('.mark');
     if (!m) return;
     e.preventDefault();
+    closeMenu(false);
     spinMark(2);
     window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
     if (history.replaceState) history.replaceState(null, '', location.pathname);
