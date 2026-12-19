@@ -355,17 +355,17 @@
     if (p === last) return;
     last = p;
     var cx, cy, s, active = -1;
-    var intro = 0.14;
-    if (p < intro) {                                                 // whole trail -> dive to stone 1
-      var e = ease(p / intro), f = focus(0);
-      cx = lerp(W / 2, f[0], e); cy = lerp(H / 2, f[1], e);
-      s = Math.exp(lerp(Math.log(sFit), Math.log(sFocus), e));
-      if (e > 0.85) active = 0;
+    // one continuous ride: overview -> stone 1 -> 2 -> 3 -> 4. It never stops; the camera just moves
+    // slower as it passes each stone (speed dips to ~1/4 there) and faster between them.
+    var u = p * 4, seg = Math.min(3, Math.floor(u)), t = u - seg;
+    var m = t - 0.75 * Math.sin(2 * Math.PI * t) / (2 * Math.PI);
+    if (seg === 0) {                                                  // whole trail -> stone 1
+      var f = focus(0);
+      cx = lerp(W / 2, f[0], m); cy = lerp(H / 2, f[1], m);
+      s = Math.exp(lerp(Math.log(sFit), Math.log(sFocus), m));
+      if (m > 0.8) active = 0;
     } else {
-      var v = Math.min(3, (p - intro) / (1 - intro) * 3.35);          // 0..3 across the four stones, with a hold at the end
-      var i = Math.min(2, Math.floor(v)), t = v - i;
-      var hold = 0.3, m = t < hold ? 0 : ease((t - hold) / (1 - hold)); // linger on each stone, then travel
-      if (v >= 3) { i = 2; m = 1; }
+      var i = seg - 1;
       var f0 = focus(i), f1 = focus(i + 1);
       var pt = at(i + 1 + m), lin = [lerp(f0[0], f1[0], m), lerp(f0[1], f1[1], m)];
       var bow = Math.sin(m * Math.PI);                                 // follow the curve itself mid-trip
