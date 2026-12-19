@@ -1,12 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// Owner code sign-in for apalilandscaping.com/admin.
-// The code is checked against a bcrypt hash in public.admin_settings (never in this repo).
+// Code sign-in for apalilandscaping.com/admin (Team HQ). Everyone on the team has their own code.
+// Codes are checked against bcrypt hashes in public.team_members (never in this repo).
 // Five wrong tries from one device lock it for 15 minutes; a site-wide backstop stops
 // guessing spread over many devices. A correct code returns a one-time token that the
-// page exchanges for a normal Supabase session for the owner's account, so the existing
-// row-level security (public.admin_users) keeps working unchanged.
+// page exchanges for a normal Supabase session for that person's login identity, so
+// row level security (public.is_admin()) decides what they can read.
 // Deployed with verify_jwt = false (see supabase/config.toml).
 
 const ALLOWED_ORIGINS = [
@@ -57,22 +57,26 @@ Deno.serve(async (req) => {
     return json({ error: "Sign-in is paused for a few minutes. Try again soon.", locked: true, minutes: 15 }, 429, headers);
   }
 
-  const { data: ok, error: checkErr } = await db.rpc("check_admin_code", { p_code: code });
+  const { data: memberId, error: checkErr } = await db.rpc("match_member_code", { p_code: code });
   if (checkErr) { console.error(checkErr); return json({ error: "Something went wrong. Try again." }, 500, headers); }
-  await db.from("admin_login_attempts").insert({ ip, ok: !!ok });
+  await db.from("admin_login_attempts").insert({ ip, ok: !!memberId });
 
-  if (!ok) {
+  if (!memberId) {
     const left = MAX_FAILS_PER_DEVICE - ((mine?.length ?? 0) + 1);
     return json({ error: left > 0 ? "That code is not right." : "Too many tries. Try again in 15 minutes.", left: Math.max(0, left), locked: left <= 0 }, 401, headers);
   }
 
-  // Correct code: mint a one-time sign-in token for the owner's account.
-  const { data: settings } = await db.from("admin_settings").select("login_email").eq("id", 1).single();
-  const { data: link, error: linkErr } = await db.auth.admin.generateLink({ type: "magiclink", email: settings!.login_email });
+  // Right code: make sure the person has a sign-in identity, then mint a one-time token for it.
+  const { data: member } = await db.from("team_members").select("name, login_email").eq("id", memberId).single();
+  let { data: link, error: linkErr } = await db.auth.admin.generateLink({ type: "magiclink", email: member!.login_email });
+  if (linkErr) {
+    await db.auth.admin.createUser({ email: member!.login_email, email_confirm: true, user_metadata: { name: member!.name } });
+    ({ data: link, error: linkErr } = await db.auth.admin.generateLink({ type: "magiclink", email: member!.login_email }));
+  }
   if (linkErr || !link?.properties?.hashed_token) { console.error(linkErr); return json({ error: "Something went wrong. Try again." }, 500, headers); }
 
   // Keep the attempts table small.
   await db.from("admin_login_attempts").delete().lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString());
 
-  return json({ token_hash: link.properties.hashed_token }, 200, headers);
+  return json({ token_hash: link!.properties.hashed_token, name: member!.name }, 200, headers);
 });
