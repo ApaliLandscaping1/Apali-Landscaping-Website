@@ -383,12 +383,13 @@
     }
     return { x: x, y: y, s: s, r: r, u: u, pu: pu };
   }
-  function cam(el, c, k) {                                             // k: depth (1 = the trail itself)
+  function cam(el, c, k, pad) {                                        // k: depth (1 = the trail itself); pad: layer bleed
     var s = c.s * k;
-    el.style.transform = 'translate3d(' + (vw / 2).toFixed(1) + 'px,' + (vh / 2).toFixed(1) + 'px,0) rotate(' + (c.r * k).toFixed(3) + 'deg) scale(' + s.toFixed(4) + ') translate3d(' + (-c.x).toFixed(1) + 'px,' + (-c.y).toFixed(1) + 'px,0)';
+    el.style.transform = 'translate3d(' + (vw / 2).toFixed(1) + 'px,' + (vh / 2).toFixed(1) + 'px,0) rotate(' + (c.r * k).toFixed(3) + 'deg) scale(' + s.toFixed(4) + ') translate3d(' + (-c.x - pad).toFixed(1) + 'px,' + (-c.y - pad).toFixed(1) + 'px,0)';
   }
   function paint(c) {
-    cam(world, c, 1); cam(back, c, 0.88); cam(front, c, 1.22);
+    // the moss layers bleed 900px past the world on every side so their edges never come on screen
+    cam(world, c, 1, 0); cam(back, c, 0.88, 900); cam(front, c, 1.22, 900);
     walk.style.strokeDashoffset = (L - lenAt(Math.max(0, c.pu))).toFixed(1);
     for (var j = 0; j < 4; j++) {
       var dj = c.u - (j + 1);                                          // 0 when this stone is in focus
