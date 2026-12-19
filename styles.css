@@ -357,3 +357,7 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .rz-stars{--S:clamp(70px,11vw,170px);--G:clamp(6px,1.4vw,22px);gap:var(--G);margin-left:calc(var(--S) * -2.5 - var(--G) * 2);margin-top:calc(var(--S) * -.5)}
 .rz-stars svg{width:var(--S);height:var(--S)}
 @media (max-width:760px){.rz-stars{--S:54px;--G:8px}}
+.rz-stars{--S:clamp(96px,14.5vw,230px);--G:clamp(8px,1.5vw,24px)}
+.rz-mini{gap:9px;margin:2px 0 0}
+.rz-mini svg{width:34px;height:34px}
+@media (max-width:760px){.rz-stars{--S:64px;--G:8px}.rz-mini svg{width:28px;height:28px}}
