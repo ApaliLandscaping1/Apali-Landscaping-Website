@@ -270,9 +270,19 @@
   var par = $$('[data-par]'), rz = document.querySelector('.rz'), qs = rz ? $$('.rz-q') : [], dots = rz ? $$('.rz-dots i') : [];
   var ct = document.querySelector('.ct'), ctImg = ct && ct.querySelector('.ct-img');
   var rzTop = 0, rzDist = 1, vh = 1, ticking = false;
+  // five big stars open the reviews, shrink as you scroll and land as the small row under the first review
+  var big = rz && rz.querySelector('.rz-stars'), bigS = big ? $$('.rz-stars svg') : [], mini0 = rz && rz.querySelector('.rz-q .rz-mini');
+  var rzH = rz && rz.querySelector('.rz-h'), rzDots = rz && rz.querySelector('.rz-dots'), INTRO = 0.3, land = { x: 0, y: 0, s: 0.2 };
   function measure() {
     vh = window.innerHeight;
     if (rz) { rzTop = rz.getBoundingClientRect().top + window.scrollY; rzDist = Math.max(1, rz.offsetHeight - vh); }
+    if (big && mini0) {
+      var keep = big.style.transform; big.style.transform = 'none';
+      var q0 = qs[0], kt = q0.style.transform; q0.style.transform = 'none';
+      var a = big.getBoundingClientRect(), m = mini0.getBoundingClientRect();
+      land = { x: (m.left + m.width / 2) - (a.left + a.width / 2), y: (m.top + m.height / 2) - (a.top + a.height / 2) + 20, s: m.width / a.width }; // +20: where the first review sits when it appears
+      big.style.transform = keep; q0.style.transform = kt;
+    }
   }
   function frame() {
     ticking = false;
@@ -281,14 +291,29 @@
       var b = par[i].getBoundingClientRect();
       if (b.bottom < -200 || b.top > vh + 200) continue;
       var d = (b.top + b.height / 2 - vh / 2) * parseFloat(par[i].getAttribute('data-par'));
-      par[i].style.transform = 'translate3d(0,' + d.toFixed(1) + 'px,0)' + (par[i].classList.contains('ab-a') ? ' rotate(-2deg)' : '');
+      par[i].style.transform = 'translate3d(0,' + d.toFixed(1) + 'px,0)';
     }
     if (rz) {
-      var p = clamp((window.scrollY - rzTop) / rzDist), n = qs.length, seg = 1 / n;
+      var raw = clamp((window.scrollY - rzTop) / rzDist), t = big ? clamp(raw / INTRO) : 1;
+      var p = big ? clamp((raw - INTRO) / (1 - INTRO)) : raw, n = qs.length, seg = 1 / n;
+      if (big) {
+        var e = ease(clamp(t / 0.92));
+        big.style.transform = 'translate3d(' + (land.x * e).toFixed(1) + 'px,' + (land.y * e).toFixed(1) + 'px,0) scale(' + (1 + (land.s - 1) * e).toFixed(4) + ')';
+        big.style.opacity = t >= 1 ? '0' : '1';
+        big.style.visibility = t >= 1 ? 'hidden' : 'visible';
+        for (var k = 0; k < bigS.length; k++) {   // each star turns and lifts a little on its own way down
+          var w = Math.sin((k + 1) * 1.7) * (1 - e);
+          bigS[k].style.transform = 'translate3d(0,' + (w * 18).toFixed(1) + 'px,0) rotate(' + (w * 14).toFixed(1) + 'deg)';
+        }
+        var show = clamp((t - 0.9) / 0.1);
+        if (rzH) rzH.style.opacity = show.toFixed(3);
+        if (rzDots) rzDots.style.opacity = show.toFixed(3);
+      }
       for (var j = 0; j < n; j++) {
         var c = (j + 0.5) * seg, x = (p - c) / seg;                 // -0.5..0.5 while this quote is the current one
         // fully shown through most of its slot, a quick hand-off at the edges so two quotes never sit on top of each other
         var o = j === 0 && x < 0 ? 1 : j === n - 1 && x > 0 ? 1 : clamp((0.5 - Math.abs(x)) / 0.14);
+        if (big && t < 1) o = j === 0 ? clamp((t - 0.9) / 0.1) : 0;
         qs[j].style.opacity = ease(o).toFixed(3);
         qs[j].style.transform = 'translate3d(0,' + (-x * 40).toFixed(1) + 'px,0)';
         qs[j].style.visibility = o > 0.01 ? 'visible' : 'hidden';
