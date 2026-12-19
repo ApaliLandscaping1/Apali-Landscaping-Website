@@ -5,7 +5,7 @@ Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.c
 
 ## What is here
 - `index.html` (home), `work.html` (photo gallery), `admin.html` + `admin.js` (owner dashboard), sharing `styles.css` and `main.js`: a static site, no build step. CSS/JS links carry `?v=YYYYMMDD`: bump it on all pages when those files change so visitors get the new copy. Open `index.html` or serve the folder (`python3 -m http.server 5173 --bind 127.0.0.1`, then http://localhost:5173; the quote form only works from localhost, not 127.0.0.1 or a file).
-- `assets/`: photos, the hand-drawn line/edge/frame SVG masks, and the brand logo SVGs (`apali-mark.svg`, `apali-full-logo.svg`).
+- `assets/`: photos, the hand-drawn line/edge/frame SVG masks, and the brand logo SVGs (`apali-mark.svg` sun, `apali-full-logo.svg` wordmark).
   - The masks (`rule`, `edge`, `frame`) are also embedded in `styles.css :root` as `--m-<name>` base64 data URLs. Browsers block CSS masks loaded from files when a page is opened straight from disk, which hid every masked photo. After editing a mask SVG run `python3 tools/embed-masks.py`.
   - `assets/work/`: full-size gallery photos; `assets/work/thumbs/`: 900px copies used in the grid (the viewer loads the full one).
 - `supabase/`: backend for the quote form. Project ref `uarusgwawweptxloavqb`.
@@ -24,6 +24,7 @@ If any is missing, do not remove it from the page or swap in a stock photo: tell
 - Palette only: forest #3a4936, moss #546c4e, sage #678364, lichen #d8de96, cream #f2dccc, clay #a05e49, rust #8b432a. All colours go through the tokens in `styles.css :root`.
 - Type: Instrument Serif (stand-in for the brand font Grandia) for headings, Helvetica Neue Light for body.
 - The logo paths are the owner's own artwork: never redraw or edit them.
+- Logo (Dec 2026): hand-drawn "Apali" wordmark with a sun over the i, traced from the drawing. `apali-full-logo.svg` is the wordmark (hero, footer); `apali-mark.svg` is the sun alone (spinning top-left mark, favicon, admin, letter stamp). The mark's viewBox is centred on the sun's dot so it turns around it.
 - Hand-drawn feel everywhere except the hero: rough section edges (`.ske`), pencil rules (`.skl`), uneven photo edges (`.skimg`), sketchy buttons (`.skb`). Keep it subtle and professional.
 - The fixed top bar (`.navpill`) and the phone Menu button are liquid glass (`.lg`: blur, sheen, gradient rim), not hand-drawn. A glass pill (`.navpill .ind`) slides to the current section's link on scroll and click; on `work.html` it stays on Showcase. Animate only transform/opacity so everything holds 60fps.
 - Top bar and phone menu links scroll so the middle of the section sits in the middle of the screen (`scrollToMiddle` in `main.js`).
