@@ -317,3 +317,5 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 #quote.qp .qin{color:var(--cream)}
 #quote.qp .qin::placeholder{color:color-mix(in srgb,var(--cream) 42%,transparent)}
 #quote.qp .qin{font-size:clamp(28px,3.2vw,46px)}
+.cf-phone{display:none}
+@media (max-width:760px){.cf-wide{display:none}.cf-phone{display:block}}
