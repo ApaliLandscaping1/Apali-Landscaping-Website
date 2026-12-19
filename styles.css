@@ -244,3 +244,59 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 @media (max-width:760px){.srv>*{grid-row:auto !important}}
 /* phones and tablets: a lighter version of the scroll scenes (fewer layers, no filters or constant animation) */
 @media (max-width:760px),(pointer:coarse){.hw-layer{display:none}.hw-stone svg,.hw-stone{filter:none}.hw-stone svg{filter:none !important}.ez-wave path{animation:none}.qz-paper{filter:none}.qz-paper span{box-shadow:none}.cz-ph:nth-of-type(n+5){display:none}.hz-word{will-change:transform}.hb-bg{filter:none}.hs-img{transform:none !important}}
+
+/* What we do: a heading you can read */
+.hs-head{font-family:var(--serif);font-size:clamp(56px,7.4vw,128px);font-weight:400;line-height:.95;letter-spacing:-.02em;text-transform:none;color:var(--forest);top:clamp(96px,12vh,128px)}
+.hs-track{padding-top:clamp(230px,30vh,320px)}
+.hs-img{height:min(50svh,560px)}
+.hs-txt h3{font-size:clamp(40px,4vw,64px)}
+.hs-txt p{font-size:clamp(18px,1.4vw,21px)}
+.hs-n{font-size:15px}
+@media (max-width:760px){.hs-head{font-size:clamp(48px,13vw,64px);top:96px}.hs-track{padding-top:190px}.hs-img{height:44svh}.hs-txt h3{font-size:38px}}
+.hs-still .hs-head{position:relative;left:auto;top:auto;padding:150px var(--gutter) 0}
+.hs-still .hs-track{padding-top:40px}
+
+/* Quiet by design: our footprint */
+.ez-fp{width:min(720px,88vw);margin-top:clamp(14px,2.4vh,28px);display:flex;flex-direction:column;align-items:center;gap:14px}
+.ez-fp-h{font-family:var(--sans);font-size:15px;font-weight:400;color:var(--lichen)}
+.ez-fp-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);width:100%}
+.ez-fp-row>div{display:flex;flex-direction:column-reverse;align-items:center;gap:6px;padding-top:16px;position:relative}
+.ez-fp-row>div::before{content:"";position:absolute;left:12%;right:12%;top:0;height:6px;background:var(--cream);opacity:.35;-webkit-mask:var(--m-rule) 0 50%/100% 100% no-repeat;mask:var(--m-rule) 0 50%/100% 100% no-repeat}
+.ez-fp-row dd{margin:0;font-family:var(--serif);font-size:clamp(40px,4.4vw,68px);line-height:1;letter-spacing:-.015em}
+.ez-fp-row dt{font-size:15px;line-height:1.4;color:color-mix(in srgb,var(--cream) 78%,transparent);max-width:24ch}
+@media (max-width:560px){.ez-fp-row{grid-template-columns:minmax(0,1fr);gap:18px}}
+
+/* Quote page: green form on cream, the sun mark scattered around it */
+.qp{position:relative;min-height:100svh;overflow:clip;background:var(--cream);color:var(--forest)}
+.qp-confetti{position:absolute;inset:0;pointer-events:none}
+.cf{position:absolute;height:auto;aspect-ratio:1;overflow:visible;transform:rotate(var(--r));animation:cf-drop var(--du) cubic-bezier(.2,.75,.3,1) var(--d) both}
+.cf use{fill:currentColor}
+@keyframes cf-drop{from{transform:translate3d(0,-110vh,0) rotate(var(--r0));opacity:0}12%{opacity:1}to{transform:translate3d(0,0,0) rotate(var(--r));opacity:1}}
+.qp-in{position:relative;z-index:1;min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:clamp(110px,13vh,140px) var(--gutter) 56px}
+.qp .qz-card{width:min(100%,880px);color:var(--cream);background:var(--forest);padding:clamp(34px,5vw,72px) clamp(26px,5.4vw,80px) clamp(34px,4.4vw,60px);gap:clamp(22px,3.2vh,34px);border-radius:28px 34px 30px 24px / 30px 24px 34px 28px;box-shadow:0 30px 60px -28px color-mix(in srgb,var(--forest) 70%,transparent)}
+.qp .qz-paper{display:none}
+.qp .qz-kicker{font-size:16px;letter-spacing:0;text-transform:none;color:var(--lichen)}
+.qp .qz-prog{font-size:16px;letter-spacing:0;color:color-mix(in srgb,var(--cream) 70%,transparent)}
+.qp .qz-q,#quote.qp .qstep label[for="q-name"],#quote.qp .qstep h3{font-size:clamp(40px,4.8vw,74px) !important;line-height:1.02 !important;color:var(--cream)}
+.qp .qrow{color:var(--cream);font-size:clamp(23px,2.3vw,34px);padding:clamp(16px,2vh,22px) 4px}
+.qp .qrow::after{background:var(--cream)}
+.qp .qr-dot{width:clamp(24px,2.2vw,32px);height:clamp(24px,2.2vw,32px);stroke:var(--cream)}
+.qp .qrow[aria-pressed="true"] .qr-dot{fill:var(--lichen);stroke:var(--lichen)}
+.qp .qin{color:var(--cream);font-size:clamp(28px,3.2vw,46px)}
+.qp .qin::placeholder{color:color-mix(in srgb,var(--cream) 42%,transparent)}
+#quote.qp .qline{background:var(--cream)}
+#quote.qp .qfield label{color:var(--lichen) !important;font-size:17px !important}
+#quote.qp .qback{color:var(--cream)}
+.qp .qgo{color:var(--forest);height:58px;padding:0 38px;font-size:17px}
+.qp .qgo .hb-bg{fill:var(--cream)}
+.qp .qz-foot{font-size:16px;color:color-mix(in srgb,var(--cream) 70%,transparent)}
+.qp-alt{font-size:16px;text-align:center;max-width:60ch;background:color-mix(in srgb,var(--cream) 82%,transparent);padding:4px 10px;border-radius:10px}
+.qp p a{color:inherit}
+#quote.qp .qstep p{color:var(--cream)}
+@media (max-width:760px){.qp-in{padding:104px 14px 40px}.qp .qz-card{padding:28px 22px 30px}.cf-wide{display:none}}
+@media (prefers-reduced-motion:reduce){.cf{animation:none}}
+.hs-head{top:clamp(112px,14vh,150px)}
+.hs-track{padding-top:clamp(250px,32vh,340px)}
+.qp .qrow{padding:clamp(12px,1.5vh,20px) 4px}
+.qp-in{padding-top:clamp(96px,11vh,130px)}
+@media (max-width:760px){.hs-head{top:100px}.hs-track{padding-top:190px}}
