@@ -300,3 +300,20 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .qp .qrow{padding:clamp(12px,1.5vh,20px) 4px}
 .qp-in{padding-top:clamp(96px,11vh,130px)}
 @media (max-width:760px){.hs-head{top:100px}.hs-track{padding-top:190px}}
+
+/* Quiet by design: one big CO2 figure */
+.ez-fp{gap:4px;margin-top:clamp(10px,2vh,24px)}
+.ez-fp-n{display:flex;align-items:baseline;gap:.08em;font-family:var(--serif);line-height:.85;letter-spacing:-.04em;color:var(--lichen)}
+.ez-fp-n span{font-size:clamp(120px,17vw,260px)}
+.ez-fp-n small{font-size:clamp(40px,5vw,80px);letter-spacing:0}
+.ez-fp-l{font-size:clamp(17px,1.4vw,20px);line-height:1.5;max-width:34ch}
+@media (max-width:760px){.ez-fp-n span{font-size:120px}}
+
+/* Quote page card: a torn sheet like every other edge, in forest */
+.qp .qz-card{background:none;border-radius:0;box-shadow:none}
+.qp .qz-paper{display:block;filter:drop-shadow(0 26px 34px color-mix(in srgb,var(--forest) 38%,transparent))}
+.qp .qz-paper span{background:var(--forest);transform:rotate(-.6deg)}
+@media (max-width:760px),(pointer:coarse){.qp .qz-paper{filter:none}}
+#quote.qp .qin{color:var(--cream)}
+#quote.qp .qin::placeholder{color:color-mix(in srgb,var(--cream) 42%,transparent)}
+#quote.qp .qin{font-size:clamp(28px,3.2vw,46px)}

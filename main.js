@@ -446,3 +446,21 @@
 
   refresh();
 })();
+
+// The text cursor in the quote form takes a new brand colour with every word typed.
+(function () {
+  var dark = ['#f2dccc', '#d8de96', '#678364', '#a05e49', '#8b432a']; // on the forest card
+  var light = ['#3a4936', '#8b432a', '#678364', '#a05e49', '#546c4e']; // on the cream paper
+  var ins = document.querySelectorAll('#quote .qin');
+  Array.prototype.forEach.call(ins, function (el) {
+    var set = el.closest('.qp') ? dark : light;
+    function paint() {
+      var words = el.value.trim() ? el.value.trim().split(/\s+/).length : 0;
+      if (/\s$/.test(el.value)) words++; // a new word has begun
+      el.style.caretColor = set[Math.max(0, words - 1) % set.length];
+    }
+    el.addEventListener('input', paint);
+    el.addEventListener('focus', paint);
+    paint();
+  });
+})();
