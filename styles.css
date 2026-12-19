@@ -364,4 +364,4 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 
 /* Sketch-style stars: a loose marker fill, pencil hatching, two overshooting outlines (drawn in the #st symbols) */
 .rz-stars svg,.rz-mini svg{fill:none}
-.rz-mini{--so:.18;--so2:.14}
+
