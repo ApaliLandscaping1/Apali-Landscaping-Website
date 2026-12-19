@@ -66,3 +66,51 @@
   window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
   window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
 })();
+
+// Concept scene: pinned for two screens. The headline fills in word by word, real garden photos drift up
+// past it at their own speeds, then the paragraph and link settle in. Transform/opacity only.
+(function () {
+  var sec = document.querySelector('.cz');
+  if (!sec) return;
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm && rm.matches) { sec.classList.add('cz-still'); return; }
+
+  var words = Array.prototype.slice.call(sec.querySelectorAll('.cz-h .w'));
+  var photos = Array.prototype.slice.call(sec.querySelectorAll('.cz-ph'));
+  var sub = sec.querySelector('.cz-sub');
+  var top = 0, dist = 1, vh = 1, ticking = false, last = -1;
+
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function measure() {
+    top = sec.getBoundingClientRect().top + window.scrollY;
+    vh = window.innerHeight;
+    dist = Math.max(1, sec.offsetHeight - vh);
+  }
+  function frame() {
+    ticking = false;
+    // start a little before the stage pins, while it is still rising over the hero's cream
+    var p = (window.scrollY - top + vh * 0.6) / (dist + vh * 0.6);
+    p = clamp(p);
+    if (p === last) return;
+    last = p;
+    var n = words.length;
+    for (var i = 0; i < n; i++) {
+      var a = 0.08 + i * (0.42 / n);
+      words[i].style.opacity = (0.13 + 0.87 * clamp((p - a) / 0.1)).toFixed(3);
+    }
+    for (var j = 0; j < photos.length; j++) {
+      var sp = parseFloat(photos[j].getAttribute('data-speed')) || 1;
+      var y = (0.42 - p) * vh * 2.3 * sp;
+      photos[j].style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0) rotate(var(--r))';
+    }
+    var s = clamp((p - 0.55) / 0.15);
+    s = s * s * (3 - 2 * s);
+    sub.style.opacity = s.toFixed(3);
+    sub.style.transform = 'translate3d(0,' + (24 * (1 - s)).toFixed(1) + 'px,0)';
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
+  window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
+})();
