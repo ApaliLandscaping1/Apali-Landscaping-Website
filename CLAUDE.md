@@ -22,7 +22,7 @@ If any is missing, do not remove it from the page or swap in a stock photo: tell
 
 ## Brand rules (keep these)
 - Palette only: forest #3a4936, moss #546c4e, sage #678364, lichen #d8de96, cream #f2dccc, clay #a05e49, rust #8b432a. All colours go through the tokens in `styles.css :root`.
-- Type: Instrument Serif (stand-in for the brand font Grandia) for headings, Helvetica Neue Light for body.
+- Type: Fraunces with SOFT 100, WONK 0 (soft rounded serif, picked Dec 2026 to sit with the hand-drawn wordmark) for headings, Helvetica Neue Light for body.
 - The logo paths are the owner's own artwork: never redraw or edit them.
 - Logo (Dec 2026): hand-drawn "Apali" wordmark with a sun over the i, traced from the drawing. `apali-full-logo.svg` is the wordmark (hero, footer); `apali-mark.svg` is the sun alone (spinning top-left mark, favicon, admin, letter stamp). The mark's viewBox is centred on the sun's dot so it turns around it.
 - Hand-drawn feel everywhere except the hero: rough section edges (`.ske`), pencil rules (`.skl`), uneven photo edges (`.skimg`), sketchy buttons (`.skb`). Keep it subtle and professional.
