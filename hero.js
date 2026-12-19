@@ -305,3 +305,80 @@
   ['resize', 'load', 'layoutchange'].forEach(function (ev) { window.addEventListener(ev, function () { measure(); onScroll(); }); });
 })();
 
+// How we work: a camera rides the dotted trail. It starts on the whole path, dives in to stone 1, then follows
+// the curve down and across (left, right, left, right) to each stone, pulling back a little between stops.
+(function () {
+  var sec = document.querySelector('.hw');
+  if (!sec) return;
+  var world = sec.querySelector('.hw-world'), path = sec.querySelector('.hw-trail path');
+  var txts = Array.prototype.slice.call(sec.querySelectorAll('.hw-txt'));
+  var W = 1800, H = 3400, P = [[640, 700], [1160, 1500], [640, 2300], [1160, 3100]];
+  var CP = [[900, 380]].concat(P).concat([[900, 3400]]);           // trail runs from the title off the bottom
+  function cr(a, b, c, d, t) {                                       // Catmull-Rom, one axis
+    var t2 = t * t, t3 = t2 * t;
+    return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  }
+  function at(u) {                                                    // u in 0..CP.length-1
+    var i = Math.min(Math.floor(u), CP.length - 2), t = u - i;
+    var a = CP[Math.max(0, i - 1)], b = CP[i], c = CP[i + 1], d = CP[Math.min(CP.length - 1, i + 2)];
+    return [cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t)];
+  }
+  var dd = [];
+  for (var k = 0; k <= 400; k++) { var q = at(k / 400 * (CP.length - 1)); dd.push((k ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1)); }
+  path.setAttribute('d', dd.join(''));
+
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  var still = rm && rm.matches;
+  var top = 0, dist = 1, vw = 1, vh = 1, sFit = 1, sFocus = 1, ticking = false, last = -1;
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ease(x) { return x * x * (3 - 2 * x); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function measure() {
+    vw = window.innerWidth; vh = window.innerHeight;
+    sFit = Math.min(vw / W, vh / H) * 0.94;
+    sFocus = Math.min(1, vw / 820, vh / 640);
+    if (still) {
+      sec.classList.add('hw-still');
+      var s = Math.min(1, vw / W);
+      world.style.transform = 'translate3d(' + ((vw - W * s) / 2) + 'px,0,0) scale(' + s + ')';
+      sec.querySelector('.hw-stage').style.height = Math.ceil(H * s + 80) + 'px';
+      return;
+    }
+    top = sec.getBoundingClientRect().top + window.scrollY;
+    dist = Math.max(1, sec.offsetHeight - vh);
+  }
+  // where the camera looks for stone i: between the stone and its words
+  function focus(i) { var side = i % 2 ? 1 : -1; return [P[i][0] + side * 200, P[i][1]]; }
+  function frame() {
+    ticking = false;
+    var p = clamp((window.scrollY - top) / dist);
+    if (p === last) return;
+    last = p;
+    var cx, cy, s, active = -1;
+    var intro = 0.14;
+    if (p < intro) {                                                 // whole trail -> dive to stone 1
+      var e = ease(p / intro), f = focus(0);
+      cx = lerp(W / 2, f[0], e); cy = lerp(H / 2, f[1], e);
+      s = Math.exp(lerp(Math.log(sFit), Math.log(sFocus), e));
+      if (e > 0.85) active = 0;
+    } else {
+      var v = Math.min(3, (p - intro) / (1 - intro) * 3.35);          // 0..3 across the four stones, with a hold at the end
+      var i = Math.min(2, Math.floor(v)), t = v - i;
+      var hold = 0.3, m = t < hold ? 0 : ease((t - hold) / (1 - hold)); // linger on each stone, then travel
+      if (v >= 3) { i = 2; m = 1; }
+      var f0 = focus(i), f1 = focus(i + 1);
+      var pt = at(i + 1 + m), lin = [lerp(f0[0], f1[0], m), lerp(f0[1], f1[1], m)];
+      var bow = Math.sin(m * Math.PI);                                 // follow the curve itself mid-trip
+      cx = lerp(lin[0], pt[0], bow * 0.7); cy = lerp(lin[1], pt[1], bow * 0.7);
+      s = sFocus * (1 - 0.32 * bow);                                   // pull back a little while moving
+      active = m < 0.5 ? i : i + 1;
+    }
+    world.style.transform = 'translate3d(' + (vw / 2 - cx * s).toFixed(1) + 'px,' + (vh / 2 - cy * s).toFixed(1) + 'px,0) scale(' + s.toFixed(4) + ')';
+    for (var j = 0; j < txts.length; j++) txts[j].style.opacity = active === -1 || active === j ? 1 : 0.25;
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  function re() { measure(); last = -1; if (!still) onScroll(); }
+  measure(); if (!still) { frame(); window.addEventListener('scroll', onScroll, { passive: true }); }
+  ['resize', 'load', 'layoutchange'].forEach(function (ev) { window.addEventListener(ev, re); });
+})();
+

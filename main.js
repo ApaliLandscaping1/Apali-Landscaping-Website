@@ -121,6 +121,8 @@
     var y = window.scrollY + r.top + r.height / 2 - window.innerHeight / 2;
     // pinned scenes that finish with their content (the quote form) land on their last screen instead
     if (el.getAttribute('data-land') === 'end' && !still()) y = window.scrollY + r.bottom - window.innerHeight;
+    // scenes that open with an overview land at their first screen, about to dive in
+    if (el.getAttribute('data-land') === 'start' && !still()) y = window.scrollY + r.top + (r.height - window.innerHeight) * 0.13;
     window.scrollTo({ top: Math.max(0, Math.min(max, y)), behavior: instant || still() ? 'auto' : 'smooth' });
   }
 
