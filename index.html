@@ -9,8 +9,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter+Tight:wght@300;400&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261219">
-<link rel="preload" as="image" href="assets/hero.jpg" fetchpriority="high">
+<link rel="stylesheet" href="styles.css?v=20261220">
+<link rel="preload" as="image" href="assets/hero-sm.jpg" media="(max-width: 760px)" fetchpriority="high">
+<link rel="preload" as="image" href="assets/hero.jpg" media="(min-width: 761px)" fetchpriority="high">
 </head>
 <body>
 <div style="width: 100%; background: var(--cream); color: var(--forest); font-family: var(--sans); font-weight: 300; font-size: 17px; line-height: 1.6">
@@ -39,7 +40,7 @@
 </details>
 
 <section id="top" data-logo="light" style="position: relative; height: 100svh; min-height: 640px; max-height: 1080px; overflow: hidden; color: var(--cream); background: var(--forest)">
-<img src="assets/hero.jpg" fetchpriority="high" decoding="async" width="1449" height="2576" alt="A curving dirt path edged in stone, ferns and a fall maple in a Decatur garden" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 44%">
+<picture><source media="(max-width: 760px)" srcset="assets/hero-sm.jpg" width="1080" height="1920"><img src="assets/hero.jpg" fetchpriority="high" decoding="async" width="1449" height="2576" alt="A curving dirt path edged in stone, ferns and a fall maple in a Decatur garden" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 44%"></picture>
 <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--forest) 55%, transparent) 0%, color-mix(in srgb, var(--forest) 18%, transparent) 26%, color-mix(in srgb, var(--forest) 22%, transparent) 58%, color-mix(in srgb, var(--forest) 72%, transparent) 100%), color-mix(in srgb, var(--cream) 10%, transparent)"></div>
 <div class="fade" style="position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 96px var(--gutter) calc(min(max(260px, 40vw), 620px) * 0.51 + 40px); text-align: center">
 <h1 style="font-size: clamp(40px, 4.4vw, 68px); line-height: 1.04; letter-spacing: -0.01em; max-width: 24ch; text-shadow: 0 1px 28px color-mix(in srgb, var(--forest) 55%, transparent)">Dive into nature the electric way.</h1>
@@ -213,12 +214,12 @@
 </nav>
 </div>
 <div class="skl" style="max-width: 1280px; margin: 48px auto 0; padding-top: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 14px; color: color-mix(in srgb, var(--cream) 78%, transparent)">
-<span>© 2026 Apali Landscaping</span>
+<span>© 2026 Apali Landscaping · <a href="admin.html" class="ul" rel="nofollow">Owner login</a></span>
 <span>Student run and all electric, in Decatur, Georgia</span>
 </div>
 </footer>
 
 </div>
-<script src="main.js?v=20261219" defer></script>
+<script src="main.js?v=20261220" defer></script>
 </body>
 </html>

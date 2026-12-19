@@ -17,6 +17,7 @@ Domain: apalilandscaping.com. Contact: +1 404-213-5373, aidan@apalilandscaping.c
 
 ## Photos (all must be present)
 assets/ holds 8 photos used by the page: hero.jpg, gardens.jpg, hardscape.jpg, care.jpg, tailgate.jpg, rake.jpg, blower.jpg, crew-wide.jpg, plus the SVGs apali-mark.svg, apali-full-logo.svg, rule.svg, edge.svg, frame.svg.
+`hero-sm.jpg` is a 1080px copy of hero.jpg that phones get (via `<picture>` and a media preload); if hero.jpg changes, remake it (`sips -s format jpeg -s formatOptions 40 -Z 1920`).
 If any is missing, do not remove it from the page or swap in a stock photo: tell the owner which file is missing so he can add it.
 
 ## Brand rules (keep these)

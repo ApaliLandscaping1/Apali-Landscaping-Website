@@ -78,3 +78,5 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}a:focu
 .adm-sent{white-space:nowrap}.adm-dot{display:inline-grid;place-items:center;width:24px;height:24px;margin-right:4px;border-radius:999px;font-size:12px;border:1.5px solid var(--line);color:var(--moss)}.adm-dot.on{background:var(--moss);border-color:var(--moss);color:var(--cream)}
 @media (max-width:1100px){.adm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.adm-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.adm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adm-grid2,.adm-grid3{grid-template-columns:minmax(0,1fr)}.adm-who span{display:none}.adm-title{font-size:21px}}
+/* the sliding pill changes width: keep that layout work inside the bar */
+.navpill{contain:layout style}
