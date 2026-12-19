@@ -138,21 +138,31 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .qz-photo{position:absolute;inset:0;transform:scale(.3) rotate(-3deg);will-change:transform}
 .qz-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 60%}
 .qz-shade{position:absolute;inset:0;background:var(--forest);opacity:0;pointer-events:none}
-.qz-in{position:relative;z-index:2;height:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;justify-content:center;gap:clamp(22px,3.4vh,34px);padding:120px var(--gutter) 64px;opacity:0;visibility:hidden}
-.qz-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-bottom:0}
-.qz-kicker{font-family:var(--sans);font-size:14px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--lichen)}
-.qz-prog{font-family:var(--sans);font-size:14px;letter-spacing:.06em;color:color-mix(in srgb,var(--cream) 70%,transparent)}
-.qz-q,#quote .qstep label[for="q-name"],#quote .qstep h3{font-family:var(--serif);font-size:clamp(34px,3.8vw,58px) !important;line-height:1.05 !important;letter-spacing:-.01em}
 #quote .qstep{display:flex;flex-direction:column;gap:clamp(22px,3vh,30px)}
 #quote .qstep[hidden]{display:none}
-.qz-chips{display:flex;flex-wrap:wrap;gap:12px 10px}
-.qchip{color:var(--cream);height:50px;padding:0 22px}
-.qchip .hb-bg{fill:transparent;stroke:color-mix(in srgb,var(--cream) 75%,transparent);stroke-width:1.4;vector-effect:non-scaling-stroke;filter:none}
-.qchip .hb-bg path{vector-effect:non-scaling-stroke}
-.qchip[aria-pressed="true"]{color:var(--forest)}.qchip[aria-pressed="true"] .hb-bg{fill:var(--cream);stroke:var(--cream)}
-.qgo{height:52px;padding:0 30px}.qgo .hb-bg{filter:none}
 .hb:disabled{opacity:.35;cursor:not-allowed}.hb:disabled:hover .hb-bg path{animation:none}.hb:disabled:hover .hb-bg path+path{opacity:0}
-.qz-foot{font-size:15px;color:color-mix(in srgb,var(--cream) 70%,transparent)}
-#quote .qin{color:var(--cream)}#quote .qin::placeholder{color:color-mix(in srgb,var(--cream) 45%,transparent)}#quote .qline{background:var(--cream)}
-@media (max-width:760px){.qz-in{padding:110px var(--gutter) 40px}.qchip{height:46px;padding:0 18px;font-size:15px}}
-.qz-still{height:auto !important}.qz-still .qz-stage{position:relative;height:auto;min-height:100svh}.qz-still .qz-photo{transform:none}.qz-still .qz-shade{opacity:.84}.qz-still .qz-in{opacity:1;visibility:visible;min-height:100svh}
+.qz-still{height:auto !important}.qz-still .qz-stage{position:relative;height:auto;min-height:100svh}.qz-still .qz-photo{transform:none}.qz-still .qz-shade{opacity:.55}.qz-still .qz-in{opacity:1;visibility:visible;min-height:100svh}
+/* the form is a torn sheet of paper laid on the garden photo; the same paper becomes the letter that flies off on send */
+.qz-in{position:relative;z-index:2;height:100%;display:flex;align-items:center;justify-content:center;padding:110px var(--gutter) 48px;opacity:0;visibility:hidden}
+.qz-card{position:relative;width:min(100%,600px);color:var(--forest);padding:clamp(30px,4vw,52px) clamp(26px,4vw,56px) clamp(30px,3.6vw,44px);display:flex;flex-direction:column;gap:clamp(18px,2.6vh,26px)}
+.qz-paper{position:absolute;inset:0;z-index:-1;filter:drop-shadow(0 24px 40px color-mix(in srgb,var(--forest) 55%,transparent))}
+.qz-paper span{position:absolute;inset:0;background:var(--cream);transform:rotate(-.8deg);-webkit-mask:var(--m-frame) 0 0/100% 100% no-repeat;mask:var(--m-frame) 0 0/100% 100% no-repeat}
+.qz-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
+.qz-kicker{font-family:var(--sans);font-size:13px;font-weight:400;letter-spacing:.14em;text-transform:uppercase;color:var(--rust)}
+.qz-prog{font-family:var(--sans);font-size:13px;letter-spacing:.06em;color:var(--moss)}
+.qz-q,#quote .qstep label[for="q-name"],#quote .qstep h3{font-family:var(--serif);font-weight:400;font-size:clamp(30px,3vw,44px) !important;line-height:1.08 !important;letter-spacing:-.01em;color:var(--forest)}
+.qz-rows{display:flex;flex-direction:column}
+.qrow{position:relative;display:flex;align-items:center;gap:16px;width:100%;padding:15px 4px;border:0;background:none;text-align:left;cursor:pointer;color:var(--forest);font-family:var(--serif);font-size:clamp(20px,1.7vw,24px);line-height:1.2;-webkit-tap-highlight-color:transparent}
+.qrow::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--forest);opacity:.22;-webkit-mask:var(--m-rule) 0 50%/100% 100% no-repeat;mask:var(--m-rule) 0 50%/100% 100% no-repeat}
+.qrow:last-child::after{display:none}
+.qrow span{transition:transform .35s var(--ease)}.qrow:hover span{transform:translateX(6px)}
+.qr-dot{flex:none;width:22px;height:22px;overflow:visible;fill:transparent;stroke:var(--forest);stroke-width:2.2;transition:fill .25s ease,transform .35s var(--ease)}
+.qrow[aria-pressed="true"] .qr-dot{fill:var(--rust);stroke:var(--rust);transform:scale(1.1)}
+.qgo{height:50px;padding:0 30px;color:var(--cream)}.qgo .hb-bg{fill:var(--forest);filter:none}
+#quote .qback{color:var(--forest)}
+#quote .qfield label{color:var(--moss) !important}
+#quote .qin{color:var(--forest)}#quote .qin::placeholder{color:color-mix(in srgb,var(--forest) 38%,transparent)}#quote .qline{background:var(--forest)}
+#quote [data-step="4"] p{color:var(--forest)}#q-note,#q-error{color:var(--rust) !important}
+.qz-foot{font-size:14px;color:var(--moss)}
+@media (max-width:760px){.qz-in{padding:96px 14px 28px}.qz-card{gap:16px}.qrow{padding:13px 2px}}
+#quote .qpair{grid-template-columns:minmax(0,1fr) !important;gap:20px !important}#quote .qin{font-size:clamp(22px,2vw,28px)}

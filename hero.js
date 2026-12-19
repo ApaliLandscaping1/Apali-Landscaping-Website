@@ -144,7 +144,7 @@
     var g = ease(clamp(p / 0.5));
     var s = small + (1.06 - small) * g; // ends a touch past full so the torn print edge sits off screen
     photo.style.transform = 'scale(' + s.toFixed(4) + ') rotate(' + (-3 * (1 - g)).toFixed(2) + 'deg)';
-    shade.style.opacity = (0.84 * ease(clamp((p - 0.32) / 0.25))).toFixed(3);
+    shade.style.opacity = (0.55 * ease(clamp((p - 0.32) / 0.25))).toFixed(3);
     var f = ease(clamp((p - 0.55) / 0.2));
     inner.style.opacity = f.toFixed(3);
     inner.style.visibility = f > 0.01 ? 'visible' : 'hidden';
