@@ -190,41 +190,60 @@
   window.addEventListener('load', remeasure);
 })();
 
-// Electric: pinned; the jagged "engine noise" line flattens to a calm line, then the reason and a photo settle in.
+// Electric: pinned. The jagged "engine noise" line flattens, turns into one calm pencil line, and that line
+// rises to underline "Quiet by design." Then two short lines settle in underneath. Transform/opacity only.
 (function () {
   var sec = document.querySelector('.ez');
   if (!sec) return;
   var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   if (rm && rm.matches) { sec.classList.add('ez-still'); return; }
-  var waves = sec.querySelectorAll('.ez-wave svg'), end = sec.querySelector('.ez-end');
+  var wave = sec.querySelector('.ez-wave'), svgs = sec.querySelectorAll('.ez-wave svg'), rule = sec.querySelector('.ez-rule');
+  var h2 = sec.querySelector('.ez-h'), end = sec.querySelector('.ez-end');
   var head = sec.querySelector('.ez-head');
-  var top = 0, dist = 1, ticking = false, last = -1;
+  var top = 0, dist = 1, dy = 0, sx = 1, ey = 0, cy = 0, ticking = false, last = -1;
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function ease(x) { return x * x * (3 - 2 * x); }
-  function measure() { top = sec.getBoundingClientRect().top + window.scrollY; dist = Math.max(1, sec.offsetHeight - window.innerHeight); }
+  function measure() {
+    top = sec.getBoundingClientRect().top + window.scrollY;
+    dist = Math.max(1, sec.offsetHeight - window.innerHeight);
+    var prev = wave.style.transform, prevE = end.style.transform, prevH = head.style.transform;
+    wave.style.transform = 'none'; end.style.transform = 'none'; head.style.transform = 'none';
+    var w = wave.getBoundingClientRect(), hb = h2.getBoundingClientRect(), eb = end.getBoundingClientRect();
+    wave.style.transform = prev; end.style.transform = prevE; head.style.transform = prevH;
+    ey = (hb.bottom + 6 + Math.max(28, window.innerHeight * 0.045)) - eb.top; // the two lines sit just under the new underline
+    // then the whole group (headline, underline, lines) eases down to sit in the middle of the screen
+    var hd = head.getBoundingClientRect(), stage = sec.querySelector('.ez-stage').getBoundingClientRect();
+    cy = (stage.top + stage.height / 2) - (hd.top + eb.bottom + ey) / 2;
+    // land the line just under the headline's baseline area, as wide as the headline
+    dy = (hb.bottom + 6) - (w.top + w.height / 2);
+    sx = Math.min(1, hb.width / w.width);
+  }
   function frame() {
     ticking = false;
     var p = clamp((window.scrollY - top) / dist);
     if (p === last) return;
     last = p;
-    var a = 1 - 0.98 * ease(clamp((p - 0.08) / 0.5));
-    // once it is flat the line fades away completely, leaving room for the closing lines
-    var o = 1 - ease(clamp((p - 0.55) / 0.12));
+    var a = 1 - 0.99 * ease(clamp((p - 0.06) / 0.42));
+    var c = ease(clamp((p - 0.4) / 0.1));          // jagged strokes hand over to the clean line
     for (var i = 0; i < 2; i++) {
-      waves[i].style.transform = 'scaleY(' + (a * (i ? 1 : 0.8)).toFixed(3) + ')';
-      waves[i].style.opacity = o.toFixed(3);
+      svgs[i].style.transform = 'scaleY(' + (a * (i ? 1 : 0.8)).toFixed(3) + ')';
+      svgs[i].style.opacity = (1 - c).toFixed(3);
     }
-    var f = ease(clamp((p - 0.62) / 0.16));
+    rule.style.opacity = c.toFixed(3);
+    var m = ease(clamp((p - 0.5) / 0.2));          // the line rises to underline the headline
+    var g = ease(clamp((p - 0.62) / 0.2));
+    head.style.transform = 'translate3d(0,' + (cy * g).toFixed(1) + 'px,0)';
+    wave.style.transform = 'translate3d(0,' + (dy * m + cy * g).toFixed(1) + 'px,0) scaleX(' + (1 - (1 - sx) * m).toFixed(4) + ')';
+    var f = ease(clamp((p - 0.66) / 0.16));
     end.style.opacity = f.toFixed(3);
-    end.style.transform = 'translate3d(0,' + (24 * (1 - f)).toFixed(1) + 'px,0)';
-    head.style.transform = 'translate3d(0,' + (-28 * f).toFixed(1) + 'px,0)';
+    end.style.transform = 'translate3d(0,' + (ey + cy * g + 24 * (1 - f)).toFixed(1) + 'px,0)';
   }
   function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  function re() { measure(); last = -1; onScroll(); }
   measure(); frame();
   window.addEventListener('scroll', onScroll, { passive: true });
-  window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
-  window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
-  window.addEventListener('layoutchange', function () { measure(); last = -1; onScroll(); });
+  ['resize', 'load', 'layoutchange'].forEach(function (ev) { window.addEventListener(ev, re); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(re);
 })();
 
 // Reveals, parallax photos, the reviews scene and the contact photo settle. Transform/opacity only.
