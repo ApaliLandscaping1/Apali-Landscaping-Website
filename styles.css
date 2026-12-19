@@ -241,3 +241,4 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .ez-end{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:40ch;opacity:0;align-self:start;padding-top:clamp(8px,2vh,20px)}
 .ez-end p{font-size:clamp(17px,1.4vw,20px);line-height:1.55}
 .ez-sub{font-family:var(--serif);font-size:clamp(22px,2vw,30px) !important;line-height:1.25 !important;color:var(--lichen)}
+@media (max-width:760px){.srv>*{grid-row:auto !important}}

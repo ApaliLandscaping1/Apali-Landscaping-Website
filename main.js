@@ -24,7 +24,7 @@
 
   var mark = $('.mark');
   var turn = $('.mk-turn');
-  var toned = $$('[data-tone]');
+  var markToned = $$('[data-tone]').filter(function (el) { return !el.closest('.navpill'); });
   var nav = $('.navpill');
   var ind = nav && $('.ind', nav);
   var navLinks = nav ? $$('a', nav) : [];
@@ -33,13 +33,17 @@
   var toneZones = [];   // [{top, bottom, tone}]
   var navZones = [];    // [{top, bottom, link}]
   var markY = 78;       // vertical centre of the mark, in viewport px
+  var barY = 50;        // vertical centre of the glass bar (top on desktop, bottom on phones)
   var NAV_FOR = { concept: '#concept', showcase: '#showcase', how: '#how', about: '#about', quote: '#quote', contact: '#quote' };
 
   function measure() {
     var sy = window.scrollY;
     toneZones = $$('[data-logo]').map(function (el) {
       var r = el.getBoundingClientRect();
-      return { top: r.top + sy, bottom: r.bottom + sy, tone: el.getAttribute('data-logo') === 'dark' ? 'rust' : 'cream' };
+      // A rough edge (.ske) hangs the previous section's colour over this section's top, so start the zone below it.
+      var edge = $(':scope > .ske:not(.up)', el);
+      var lip = edge ? edge.offsetHeight * 0.75 : 0;
+      return { top: r.top + sy + lip, bottom: r.bottom + sy, tone: el.getAttribute('data-logo') === 'dark' ? 'rust' : 'cream' };
     });
     navZones = [];
     $$('section[id]').forEach(function (sec) {
@@ -49,6 +53,7 @@
       navZones.push({ top: r.top + sy, bottom: r.bottom + sy, link: link || null });
     });
     if (mark) { var m = mark.getBoundingClientRect(); markY = m.top + m.height / 2; }
+    if (nav) { var nb = nav.getBoundingClientRect(); barY = nb.top + nb.height / 2; }
     placeIndicator(current, true);
   }
 
@@ -64,8 +69,18 @@
     if (instant || !ind.classList.contains('on')) ind.classList.add('snap');
     ind.style.setProperty('--x', link.offsetLeft + 'px');
     ind.style.setProperty('--w', link.offsetWidth + 'px');
+    var moving = !ind.classList.contains('snap');
     ind.classList.add('on');
     if (ind.classList.contains('snap')) { void ind.offsetWidth; ind.classList.remove('snap'); }
+    if (moving) lift(520);
+  }
+  // The lens lifts out of the bar (bigger, magnifying) while it moves or the page scrolls, then settles.
+  var liftTimer = 0;
+  function lift(ms) {
+    if (!nav || still()) return;
+    nav.classList.add('lift');
+    clearTimeout(liftTimer);
+    liftTimer = setTimeout(function () { nav.classList.remove('lift'); }, ms);
   }
   function setCurrent(link, instant) {
     if (link === current) return;
@@ -74,8 +89,8 @@
   }
 
   // ---------- one frame of scroll work ----------
-  var tone = 'cream';
-  var ticking = false;
+  var tone = 'cream', barTone = 'cream';
+  var ticking = false, lastY = window.scrollY;
   function zoneAt(zones, y) {
     for (var i = zones.length - 1; i >= 0; i--) if (y >= zones[i].top && y < zones[i].bottom) return zones[i];
     return null;
@@ -88,7 +103,14 @@
     var next = z ? z.tone : 'cream';
     if (next !== tone) {
       tone = next;
-      toned.forEach(function (el) { el.setAttribute('data-tone', tone); });
+      markToned.forEach(function (el) { el.setAttribute('data-tone', tone); });
+    }
+    if (nav) {
+      var bz = zoneAt(toneZones, y + barY);
+      var nb = bz ? bz.tone : 'cream';
+      if (nb !== barTone) { barTone = nb; nav.setAttribute('data-tone', barTone); }
+      if (Math.abs(y - lastY) > 2 && ind && ind.classList.contains('on')) lift(260);
+      lastY = y;
     }
     if (!pageLink && navZones.length && Date.now() > lockUntil) {
       var nz = zoneAt(navZones, y + window.innerHeight / 2);
