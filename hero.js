@@ -1,0 +1,66 @@
+// Hero scroll: the hero is pinned while you scroll through it. The line and buttons lift away,
+// the photo pushes in, and the wordmark grows until the stroke of the "l" fills the screen in cream,
+// which hands off to the cream section below. Only transform/opacity change, once per frame.
+(function () {
+  var sec = document.querySelector('.hz');
+  if (!sec) return;
+  var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (rm && rm.matches) { sec.classList.add('hz-still'); return; }
+
+  var img = sec.querySelector('.hz-img');
+  var word = sec.querySelector('.hz-word');
+  var copy = sec.querySelector('.hz-copy');
+  var cover = sec.querySelector('.hz-cover');
+
+  var top = 0, dist = 1, ticking = false, last = -1;
+  var MAXZ = Math.log(90); // worked out in measure(): just enough for the l stroke to pass every edge
+
+  function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function span(p, a, b) { return clamp((p - a) / (b - a)); }
+  function ease(x) { return x * x * (3 - 2 * x); }
+
+  function measure() {
+    var r = sec.getBoundingClientRect();
+    top = r.top + window.scrollY;
+    // the last screen of the hero is a cream hold that the next section scrolls up over
+    dist = Math.max(1, sec.offsetHeight - 2 * window.innerHeight);
+    // (the next section starts 1.25 screens before the hero ends and scrolls over the cream hold)
+    // the l stroke spans x 231-249 and y 6.6-112.7 of the 294.3 x 143.6 wordmark; the zoom centre is inside it
+    var svg = word.firstElementChild, prev = word.style.transform;
+    word.style.transform = 'none';
+    var b = svg.getBoundingClientRect();
+    word.style.transform = prev;
+    var k = b.width / 294.3, ox = b.left + 240 * k, oy = b.top + 60 * k;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var need = Math.max(Math.max(ox, vw - ox) / (9 * k), Math.max(oy, vh - oy) / (46 * k));
+    MAXZ = Math.log(Math.max(4, need * 1.12));
+  }
+
+  function frame() {
+    ticking = false;
+    var p = clamp((window.scrollY - top) / dist);
+    if (p === last) return;
+    last = p;
+
+    var c = ease(span(p, 0, 0.2));
+    copy.style.opacity = 1 - c;
+    copy.style.transform = 'translate3d(0,' + (-70 * c).toFixed(1) + 'px,0)';
+
+    img.style.transform = 'scale(' + (1 + 0.22 * ease(span(p, 0, 0.8))).toFixed(4) + ')';
+
+    var z = span(p, 0.05, 0.86);
+    var s = Math.exp(MAXZ * z * z);
+    word.style.transform = 'scale(' + s.toFixed(3) + ')';
+
+    cover.style.opacity = ease(span(p, 0.8, 0.88)).toFixed(3);
+    // the drop shadow only helps at rest; dropping it while zooming keeps the repaint cheap
+    var svg = word.firstElementChild; var f = p > 0.02 ? 'none' : '';
+    if (svg.style.filter !== f && (f || svg.dataset.f)) { if (!svg.dataset.f) svg.dataset.f = svg.style.filter; svg.style.filter = f || svg.dataset.f; }
+  }
+
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(frame); } }
+  measure(); frame();
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', function () { measure(); last = -1; onScroll(); });
+  window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
+})();
