@@ -74,24 +74,10 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}a:focu
 @media (max-width:1100px){.adm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.adm-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.adm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adm-grid2,.adm-grid3{grid-template-columns:minmax(0,1fr)}.adm-who span{display:none}.adm-title{font-size:21px}}
 body *{font-variation-settings:"SOFT" 100,"WONK" 0}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 30px;border-radius:999px;text-decoration:none;font-family:var(--serif);font-size:19px;font-weight:450;line-height:1;letter-spacing:.005em}.btn-solid{background:var(--cream);color:var(--forest);box-shadow:inset 0 1px 0 var(--white),0 12px 32px -10px color-mix(in srgb,var(--forest) 55%,transparent);transition:transform .3s var(--ease),background-color .25s ease}.btn-solid:hover{background:var(--white)}
-@media (max-width:760px){.btn{min-height:48px;padding:0 24px;font-size:17px}}
+
+
 .hz-img{will-change:transform}.hz-still{height:100svh !important}.hz-still+section,.hz-still~#concept{margin-top:0 !important;background:var(--cream) !important}.hz-still .hz-stage{position:relative !important}
 @media (prefers-reduced-motion:reduce){.hz{height:100svh !important}#concept{margin-top:0 !important;background:var(--cream) !important}.hz-stage{position:relative !important}}
-/* top bar: sun mark on the left (.mark), quote + menu on the right */
-.tb{position:fixed;z-index:62;top:22px;right:clamp(16px,2.6vw,34px);display:flex;align-items:center;gap:10px}
-.tb-quote,.tb-menu{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 22px;border-radius:999px;font-family:var(--serif);font-size:18px;font-weight:450;line-height:1;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s var(--ease),background-color .3s ease,color .3s ease}
-.tb-menu{border:0;padding:0 20px 0 18px;font-variation-settings:"SOFT" 100,"WONK" 0}
-.tb-quote{color:var(--forest);background:var(--cream);box-shadow:inset 0 1px 0 var(--white),0 10px 26px -12px color-mix(in srgb,var(--forest) 60%,transparent)}
-.tb-quote[data-tone="rust"]{color:var(--cream);background:var(--forest);box-shadow:0 10px 26px -12px color-mix(in srgb,var(--forest) 50%,transparent)}
-.tb-quote:hover,.tb-menu:hover{transform:translateY(-2px)}.tb-quote:active,.tb-menu:active{transform:scale(.97)}
-.tb-burger{position:relative;width:18px;height:10px}.tb-burger i{position:absolute;left:0;right:0;height:1.6px;border-radius:2px;background:currentColor;transition:transform .5s var(--ease)}
-.tb-burger i:first-child{top:0}.tb-burger i:last-child{bottom:0}
-.menu-open .tb-burger i:first-child{transform:translateY(4.2px) rotate(45deg)}.menu-open .tb-burger i:last-child{transform:translateY(-4.2px) rotate(-45deg)}
-/* while the menu is open the bar sits on forest, so it always uses the light look */
-.menu-open .tb-quote,.at-hero .tb-quote{opacity:0;pointer-events:none;transform:translateY(-6px)}.tb-quote{transition:transform .3s var(--ease),background-color .3s ease,color .3s ease,opacity .3s ease}.mn-in:focus{outline:none}
-.menu-open .tb-menu.lg{color:var(--cream);text-shadow:none;background:color-mix(in srgb,var(--white) 10%,transparent);box-shadow:inset 0 1px 1px color-mix(in srgb,var(--white) 40%,transparent)}
-.menu-open .tb-menu.lg::after{background:linear-gradient(135deg,color-mix(in srgb,var(--white) 60%,transparent),color-mix(in srgb,var(--white) 8%,transparent) 50%,color-mix(in srgb,var(--white) 40%,transparent))}
 .menu-open .mark{color:var(--cream) !important}
 /* the menu: a forest panel that drops from the top, with a rough bottom edge */
 .mn{position:fixed;inset:0;z-index:58;color:var(--cream);visibility:hidden;transform:translate3d(0,calc(-100% - 40px),0);transition:transform .85s var(--ease),visibility 0s linear .85s;will-change:transform}
@@ -108,6 +94,30 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .mn-side{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-bottom:10px;font-size:17px;color:var(--cream);opacity:0;transform:translate3d(0,14px,0);transition:opacity .4s ease,transform .6s var(--ease)}
 .mn.open .mn-side{opacity:1;transform:none;transition:opacity .6s ease .55s,transform .9s var(--ease) .55s}
 .mn-side p{color:var(--lichen);font-size:15px;padding-top:6px}
-@media (max-width:760px){.tb{top:16px;gap:8px}.tb-quote,.tb-menu{height:44px;font-size:16px;padding:0 16px}.tb-menu{padding:0 16px 0 14px}.mn-in{grid-template-columns:1fr;align-content:end;gap:36px}}
-@media (hover:none){.mn-links:hover a{opacity:1}.tb-quote:hover,.tb-menu:hover{transform:none}}
+@media (hover:none){.mn-links:hover a{opacity:1}}
 @media (prefers-reduced-motion:reduce){.mn,.mn.open{transition:visibility 0s;transform:none}.mn:not(.open){visibility:hidden}.mn-links a,.mn.open .mn-links a,.mn-side,.mn.open .mn-side{transform:none;transition:none;opacity:1}}
+/* hand-drawn buttons: a wobbly cream shape (three takes that "boil" on hover), body font, the sun mark as the icon */
+.tb{position:fixed;z-index:62;top:37px;right:clamp(16px,2.6vw,34px);display:flex;align-items:center;gap:12px}
+.hb{position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;gap:10px;border:0;background:none;padding:0 22px 0 18px;height:46px;font-family:var(--sans);font-size:15px;font-weight:400;letter-spacing:.01em;line-height:1;color:var(--forest);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .35s ease,opacity .3s ease,transform .3s var(--ease)}
+.hb-bg{position:absolute;inset:0;z-index:-1;width:100%;height:100%;overflow:visible;fill:var(--cream);filter:drop-shadow(0 8px 18px color-mix(in srgb,var(--forest) 30%,transparent));transition:fill .35s ease}
+.hb-bg path+path{opacity:0}
+.hb:hover .hb-bg path{animation:boil .45s steps(1) infinite}.hb:hover .hb-bg path:nth-child(2){animation-delay:-.3s}.hb:hover .hb-bg path:nth-child(3){animation-delay:-.15s}
+@keyframes boil{0%{opacity:1}33.3%{opacity:0}}
+.hb-sun{width:17px;height:17px;flex:none;fill:var(--rust);transition:transform .6s var(--ease)}
+.hb:hover .hb-sun{transform:rotate(72deg)}.hb:active{transform:scale(.97)}
+.hb-big{height:54px;padding:0 28px 0 22px;font-size:16px}.hb-big .hb-sun{width:19px;height:19px}
+.hb[data-tone="rust"]{color:var(--cream)}.hb[data-tone="rust"] .hb-bg{fill:var(--forest);filter:none}.hb[data-tone="rust"] .hb-sun{fill:var(--lichen)}
+.hb-link{position:relative;padding:8px 2px;font-family:var(--sans);font-size:16px;font-weight:400;color:var(--cream);text-decoration:none;text-shadow:0 1px 14px color-mix(in srgb,var(--forest) 70%,transparent)}
+.hb-link::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:5px;background:currentColor;-webkit-mask:var(--m-rule) 0 50%/100% 100% no-repeat;mask:var(--m-rule) 0 50%/100% 100% no-repeat;transform-origin:0 50%;transition:transform .5s var(--ease)}
+.hb-link:hover::after{transform:scaleX(.35)}
+.tb-menu{width:50px;height:50px;padding:0}
+.tb-menu .hb-bg{fill:var(--cream)}
+.tb-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tb-burger{position:relative;width:20px;height:11px}.tb-burger i{position:absolute;left:0;height:2px;border-radius:2px;background:currentColor;transition:transform .5s var(--ease),width .5s var(--ease)}
+.tb-burger i:first-child{top:0;width:20px;transform:rotate(-2deg)}.tb-burger i:last-child{bottom:0;width:14px;left:3px;transform:rotate(1.5deg)}
+.menu-open .tb-burger i:first-child{width:20px;transform:translateY(4.5px) rotate(45deg)}.menu-open .tb-burger i:last-child{width:20px;left:0;transform:translateY(-4.5px) rotate(-45deg)}
+.menu-open .tb-menu{color:var(--forest)}.menu-open .tb-menu .hb-bg{fill:var(--cream);filter:none}
+.menu-open .tb-quote,.at-hero .tb-quote{opacity:0;pointer-events:none;transform:translateY(-6px)}
+@media (max-width:760px){.mn-in{grid-template-columns:1fr;align-content:end;gap:36px}.tb{top:30px;gap:10px}.tb-quote{height:42px;padding:0 16px 0 14px;font-size:14px}.tb-menu{width:46px;height:46px}.hb-big{height:50px;font-size:15px}}
+@media (hover:none){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}.hb:hover .hb-sun{transform:none}}
+@media (prefers-reduced-motion:reduce){.hb:hover .hb-bg path{animation:none}.hb:hover .hb-bg path+path{opacity:0}}
