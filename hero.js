@@ -81,7 +81,9 @@
   var top = 0, dist = 1, vh = 1, ticking = false, last = -1;
 
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  var allPhotos = photos;
   function measure() {
+    photos = allPhotos.filter(function (el) { return el.offsetParent !== null; }); // phones hide some
     top = sec.getBoundingClientRect().top + window.scrollY;
     vh = window.innerHeight;
     dist = Math.max(1, sec.offsetHeight - vh);
@@ -338,7 +340,7 @@
   function lenAt(u) { var f = u / (CP.length - 1) * N, i = Math.min(N - 1, Math.floor(f)); return len[i] + (len[i + 1] - len[i]) * (f - i); }
   var seed = 3, peb = [];
   function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-  for (var d = 40, k2 = 0; d < L - 20; d += 62 + rnd() * 26) {
+  for (var d = 40, k2 = 0, gap = (window.innerWidth < 761 ? 1.6 : 1); d < L - 20; d += (62 + rnd() * 26) * gap) {
     while (k2 < N && len[k2 + 1] < d) k2++;
     var pq = at(k2 / N * (CP.length - 1));
     var near = P.some(function (s) { return Math.hypot(s[0] - pq[0], s[1] - pq[1]) < 130; });
@@ -350,6 +352,7 @@
 
   var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   var still = rm && rm.matches;
+  var lite = window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
   var top = 0, dist = 1, vw = 1, vh = 1, sFit = 1, sFocus = 1, raf = 0;
   var cur = null;                                                      // eased camera {x,y,s,r,u}
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -389,7 +392,9 @@
   }
   function paint(c) {
     // the moss layers bleed 900px past the world on every side so their edges never come on screen
-    cam(world, c, 1, 0); cam(back, c, 0.88, 900); cam(front, c, 1.22, 900);
+    if (lite) c = { x: c.x, y: c.y, s: c.s, r: 0, u: c.u, pu: c.pu };
+    cam(world, c, 1, 0);
+    if (!lite) { cam(back, c, 0.88, 900); cam(front, c, 1.22, 900); }
     walk.style.strokeDashoffset = (L - lenAt(Math.max(0, c.pu))).toFixed(1);
     for (var j = 0; j < 4; j++) {
       var dj = c.u - (j + 1);                                          // 0 when this stone is in focus

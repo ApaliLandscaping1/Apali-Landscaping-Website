@@ -242,3 +242,5 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 .ez-end p{font-size:clamp(17px,1.4vw,20px);line-height:1.55}
 .ez-sub{font-family:var(--serif);font-size:clamp(22px,2vw,30px) !important;line-height:1.25 !important;color:var(--lichen)}
 @media (max-width:760px){.srv>*{grid-row:auto !important}}
+/* phones and tablets: a lighter version of the scroll scenes (fewer layers, no filters or constant animation) */
+@media (max-width:760px),(pointer:coarse){.hw-layer{display:none}.hw-stone svg,.hw-stone{filter:none}.hw-stone svg{filter:none !important}.ez-wave path{animation:none}.qz-paper{filter:none}.qz-paper span{box-shadow:none}.cz-ph:nth-of-type(n+5){display:none}.hz-word{will-change:transform}.hb-bg{filter:none}.hs-img{transform:none !important}}
