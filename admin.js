@@ -1,6 +1,7 @@
 // Apali admin dashboard.
-// Sign-in is a one-time email link (Supabase Auth). The database only returns data to emails on
-// public.admin_users (row level security), so this page shows nothing to anyone else.
+// Sign-in is the owner code (checked server-side by the admin-login edge function), which becomes a
+// Supabase Auth session. The database only returns data to emails on public.admin_users (row level
+// security), so this page shows nothing to anyone else. Reached only at /admin: never link to it.
 // Everything from visitors (names, notes, pages) is written with textContent, never as HTML.
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -44,28 +45,48 @@ function show(id) { views.forEach((v) => { $('#' + v).hidden = v !== id; }); }
 const state = { rows: [], visits: [], filter: 'all', q: '' };
 
 // ---------- sign in ----------
-const siEmail = $('#si-email');
+// The owner code is checked by the admin-login edge function (bcrypt hash in the database, lockout
+// after 5 wrong tries). A right code returns a one-time token that becomes a normal Supabase session,
+// so row level security on admin_users still decides what this page can read.
+const LOGIN_URL = SUPABASE_URL + '/functions/v1/admin-login';
+const siCode = $('#si-code');
 const siSend = $('#si-send');
-siEmail.addEventListener('input', () => { siSend.disabled = !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(siEmail.value.trim()); });
+const siMsg = $('#si-msg');
+let signingIn = false;
+siCode.addEventListener('input', () => {
+  siCode.value = siCode.value.replace(/\D/g, '').slice(0, 8);
+  siSend.disabled = signingIn || siCode.value.length < 4;
+  if (siCode.value.length === 4 && !signingIn) $('#signin-form').requestSubmit();
+});
 $('#signin-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (siSend.disabled) return;
-  siSend.disabled = true;
-  const email = siEmail.value.trim().toLowerCase();
-  const { error } = await db.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true },
-  });
-  $('#si-msg').textContent = error
-    ? 'That did not go through: ' + error.message
-    : 'Check ' + email + ' for a sign-in link. It works once and expires in an hour.';
-  siSend.disabled = false;
+  if (signingIn || siCode.value.length < 4) return;
+  signingIn = true; siSend.disabled = true; siMsg.textContent = 'Checking…';
+  try {
+    const res = await fetch(LOGIN_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: siCode.value }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.token_hash) {
+      siMsg.textContent = data.error || 'That did not go through. Try again.';
+      siCode.value = '';
+      if (!data.locked) siCode.focus();
+      return;
+    }
+    let { error } = await db.auth.verifyOtp({ token_hash: data.token_hash, type: 'email' });
+    if (error) ({ error } = await db.auth.verifyOtp({ token_hash: data.token_hash, type: 'magiclink' }));
+    if (error) { siMsg.textContent = 'That did not go through: ' + error.message; return; }
+    siMsg.textContent = '';
+    siCode.value = '';
+  } catch (err) {
+    siMsg.textContent = 'Could not reach the server. Check your connection and try again.';
+  } finally {
+    signingIn = false; siSend.disabled = siCode.value.length < 4;
+  }
 });
 $('#sign-out').addEventListener('click', async () => { await db.auth.signOut(); location.replace(location.pathname); });
 $('#refresh').addEventListener('click', () => load());
 
 async function route(session) {
-  if (!session) { $('#who').hidden = true; show('v-signin'); return; }
+  if (!session) { $('#who').hidden = true; show('v-signin'); setTimeout(() => siCode.focus(), 50); return; }
   $('#who').hidden = false;
   $('#who-email').textContent = session.user.email;
   const { data: ok } = await db.rpc('is_admin');

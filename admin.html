@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Inter+Tight:wght@300;400&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261220">
+<link rel="stylesheet" href="styles.css?v=20261221">
 <link rel="preconnect" href="https://uarusgwawweptxloavqb.supabase.co" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm" crossorigin>
 </head>
@@ -26,12 +26,12 @@
 
 <!-- signed out -->
 <section id="v-signin" class="adm-signin" hidden>
-<h1>Sign in</h1>
-<p>We will email you a one-time link. No password needed.</p>
-<form id="signin-form" novalidate>
-<label for="si-email" class="adm-label">Email</label>
-<div class="qfield adm-field"><input id="si-email" class="qin" type="email" autocomplete="email" placeholder="you@apalilandscaping.com" required><span class="qline" aria-hidden="true"></span></div>
-<button type="submit" class="skb send adm-cta" id="si-send" disabled>Email me a sign-in link</button>
+<h1>Owner code</h1>
+<p>Enter your code to open the dashboard.</p>
+<form id="signin-form" novalidate autocomplete="off">
+<label for="si-code" class="adm-label">Code</label>
+<div class="qfield adm-field adm-code"><input id="si-code" class="qin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="one-time-code" placeholder="••••" aria-describedby="si-msg"><span class="qline" aria-hidden="true"></span></div>
+<button type="submit" class="skb send adm-cta" id="si-send" disabled>Open dashboard</button>
 </form>
 <p id="si-msg" class="adm-msg" aria-live="polite"></p>
 </section>
@@ -106,6 +106,6 @@
   setTimeout(function () { say('The dashboard could not load. Check your connection and reload, or try another browser.'); }, 10000);
 })();
 </script>
-<script type="module" src="admin.js?v=20261220"></script>
+<script type="module" src="admin.js?v=20261221"></script>
 </body>
 </html>

@@ -58,7 +58,7 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}a:focu
 .adm-main{max-width:1320px;margin:0 auto;padding:clamp(32px,5vw,64px) var(--gutter) 120px}
 .adm-signin{max-width:520px;margin:clamp(40px,10vh,120px) auto 0;display:flex;flex-direction:column;gap:20px}.adm-signin h1,.adm-head h1{font-size:clamp(44px,5vw,72px);line-height:1}
 .adm-signin form{display:flex;flex-direction:column;gap:14px;padding-top:12px}.adm-label{font-size:15px}.adm-field .qin{color:var(--forest)}.adm-field .qin::placeholder{color:color-mix(in srgb,var(--forest) 40%,transparent)}.adm-field .qline{background:var(--forest)}
-.adm-cta{align-self:flex-start;margin-top:12px;padding:15px 28px;font-family:var(--sans);font-size:17px;font-weight:400;border-color:var(--forest);background:var(--forest);color:var(--cream)}.adm-msg{font-size:16px}
+.adm-cta{align-self:flex-start;margin-top:12px;padding:15px 28px;font-family:var(--sans);font-size:17px;font-weight:400;border-color:var(--forest);background:var(--forest);color:var(--cream)}.adm-msg{font-size:16px}.adm-code .qin{font-size:40px;letter-spacing:.4em;max-width:260px}
 .adm-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:28px}.adm-sub{font-size:15px}.adm-link{border:0;background:none;padding:0;font:inherit;color:var(--rust);text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
 .adm-alert{margin-bottom:28px;padding:16px 20px;border:1.5px solid var(--rust);border-radius:255px 16px 225px 16px/16px 225px 16px 255px;color:var(--rust);font-size:16px}
 .adm-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px;margin-bottom:28px}.adm-kpi{padding:20px 18px;border-radius:18px;background:color-mix(in srgb,var(--white) 40%,transparent);border:1px solid var(--line)}
@@ -80,3 +80,8 @@ a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}a:focu
 @media (max-width:700px){.adm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.adm-grid2,.adm-grid3{grid-template-columns:minmax(0,1fr)}.adm-who span{display:none}.adm-title{font-size:21px}}
 /* the sliding pill changes width: keep that layout work inside the bar */
 .navpill{contain:layout style}
+/* Hand-cut glass: the top bar, its sliding pill and the phone menu keep their glass but lose the perfect pill shape */
+.navpill{border-radius:30px 15px 34px 13px/25px 19px 24px 21px !important}.navpill a{border-radius:18px 9px 20px 8px/15px 11px 14px 12px !important}.navpill .ind{border-radius:19px 9px 21px 8px/15px 12px 14px 13px}.navpill a.go{border-radius:20px 10px 17px 9px/14px 13px 15px 11px !important}
+.mnav summary{border-radius:24px 12px 26px 11px/20px 15px 19px 17px !important}.mnav summary+div{border-radius:26px 12px 22px 14px/18px 22px 14px 20px !important}.mnav summary+div a[href]{border-radius:14px 7px 15px 6px/11px 9px 10px 8px !important}
+@media (max-width:900px){.navpill{font-size:15px !important}.navpill a{padding:10px 10px !important}}
+@media (max-width:760px){.srv>*{grid-row:auto !important}}
