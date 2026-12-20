@@ -571,3 +571,6 @@ body.hq{font-family:"Helvetica Neue",Helvetica,var(--sans);font-weight:300}
 .hq-sbar:hover .hq-sthumb,.hq-sbar.drag .hq-sthumb{background:var(--cream)}
 .hq-scrollwrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--forest));pointer-events:none;opacity:0;transition:opacity .2s ease}
 .hq-scrollwrap.more::after{opacity:1}
+.hq-del{width:34px;height:34px;color:var(--rust)}
+.hq-del:hover{background:color-mix(in srgb,var(--rust) 10%,transparent)}
+@media (max-width:560px){.hq-row:has(.hq-del){flex-wrap:wrap}.hq-row:has(.hq-del) .t{flex-basis:calc(100% - 50px)}}

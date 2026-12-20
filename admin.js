@@ -70,6 +70,7 @@ const ICONS = {
   leaf: 'M5 19c0-8 6-13.5 14.5-14-1 8.4-6.3 14-14.5 14zM5 19l7.5-7.5',
   camera: 'M4.5 8h3l1.5-2.5h6L16.5 8h3v11h-15zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   download: 'M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+  trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5',
   calc: 'M6.5 3.5h11v17h-11zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h3',
 };
 function icon(name) {
@@ -958,6 +959,15 @@ function rerenderKeepFocus() {
 function viewApprovals() {
   const exp = S.expenses.filter((x) => x.status === 'pending'), off = S.timeOff.filter((t) => t.status === 'pending');
   const act = (table, row, status, msg) => async () => { try { await write(table, { status }, row.id); toast(msg); render(); } catch (e) { toast(e.message); } };
+  // delete a request for good (after a confirm); an expense's receipt photo goes with it
+  const del = (table, row, what) => async () => {
+    if (!confirm(`Delete this ${what}? This cannot be undone.`)) return;
+    try {
+      if (table === 'expenses' && row.receipt_path) await db.storage.from('receipts').remove([row.receipt_path]);
+      await remove(table, row.id); toast('Deleted'); render();
+    } catch (e) { toast(e.message); }
+  };
+  const delBtn = (table, row, what) => el('button', { type: 'button', class: 'hq-iconbtn hq-del', 'aria-label': `Delete this ${what}`, title: 'Delete', onclick: del(table, row, what) }, icon('trash'));
   return [
     head('Operations', 'Approvals', 'Expenses and time off waiting for a yes or no.'),
     kpis(['Expenses waiting', exp.length, money(sum(exp, 'amount'), true), exp.length > 0], ['Time off waiting', off.length, null, off.length > 0], ['Approved this month', S.expenses.filter((x) => x.status !== 'pending' && x.status !== 'declined' && x.spent_on >= iso(new Date(new Date().getFullYear(), new Date().getMonth(), 1))).length, 'Expenses'], ['To pay back', money(sum(S.expenses.filter((x) => x.status === 'approved' && x.reimburse), 'amount'), true)]),
@@ -966,11 +976,11 @@ function viewApprovals() {
         el('div', { class: 't' }, el('p', { class: 'm', text: `${x.vendor} · ${money(x.amount, true)}` }), el('p', { class: 's', text: `${fmtShort.format(parseDay(x.spent_on))} · ${x.category} · ${(member(x.member_id) || {}).name || ''}` })),
         x.receipt_path ? el('button', { type: 'button', class: 'hq-link', text: 'Receipt', onclick: () => openReceipt(x.receipt_path) }) : null,
         el('button', { type: 'button', class: 'hq-btn hq-btn-sm', text: 'Decline', onclick: act('expenses', x, 'declined', 'Declined') }),
-        el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-primary', text: 'Approve', onclick: act('expenses', x, 'approved', 'Approved') })))) : el('p', { class: 'hq-empty', text: 'No expenses waiting.' })),
+        el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-primary', text: 'Approve', onclick: act('expenses', x, 'approved', 'Approved') }), delBtn('expenses', x, 'expense')))) : el('p', { class: 'hq-empty', text: 'No expenses waiting.' })),
       card('Team', 'Time off', btn('Request', timeOffForm, 'hq-btn-sm'), off.length ? el('ul', { class: 'hq-rows' }, ...off.map((t) => el('li', { class: 'hq-row' }, el('span', { class: 'hq-ico' }, icon('availability')),
         el('div', { class: 't' }, el('p', { class: 'm', text: (member(t.member_id) || {}).name || 'Someone' }), el('p', { class: 's', text: `${fmtShort.format(parseDay(t.start_on))} to ${fmtShort.format(parseDay(t.end_on))}${t.reason ? ' · ' + t.reason : ''}` })),
         el('button', { type: 'button', class: 'hq-btn hq-btn-sm', text: 'Decline', onclick: act('time_off', t, 'declined', 'Declined') }),
-        el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-primary', text: 'Approve', onclick: act('time_off', t, 'approved', 'Approved') })))) : el('p', { class: 'hq-empty', text: 'No time off waiting.' }))),
+        el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-primary', text: 'Approve', onclick: act('time_off', t, 'approved', 'Approved') }), delBtn('time_off', t, 'time off request')))) : el('p', { class: 'hq-empty', text: 'No time off waiting.' }))),
   ];
 }
 
