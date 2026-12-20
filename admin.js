@@ -241,14 +241,58 @@ function currentRoute() {
   return { id: routeOf(id) ? id : (id === 'search' ? 'search' : 'today'), q: new URLSearchParams(query || '') };
 }
 
+// ---------- date range (top bar): drives the money cards on Today ----------
+const RANGES = [['week', 'This week'], ['month', 'This month'], ['30', 'Last 30 days'], ['year', 'This year'], ['custom', 'Custom']];
+function rangeDates(r) {
+  const now = new Date(), t = todayStr();
+  if (r.preset === 'week') return { from: iso(monday(now)), to: t };
+  if (r.preset === '30') return { from: iso(addDays(now, -29)), to: t };
+  if (r.preset === 'year') return { from: `${now.getFullYear()}-01-01`, to: t };
+  if (r.preset === 'custom' && r.from && r.to) return { from: r.from <= r.to ? r.from : r.to, to: r.from <= r.to ? r.to : r.from };
+  return { from: iso(new Date(now.getFullYear(), now.getMonth(), 1)), to: t };
+}
+function getRange() {
+  if (!S.ui.range) { try { S.ui.range = JSON.parse(localStorage.getItem('hq-range') || 'null'); } catch (e) { S.ui.range = null; } }
+  return S.ui.range || { preset: 'month' };
+}
+function setRange(r) { S.ui.range = r; try { localStorage.setItem('hq-range', JSON.stringify(r)); } catch (e) {} }
+function rangeLabel() {
+  const { from, to } = rangeDates(getRange());
+  const f = parseDay(from), t = parseDay(to), y = (d) => d.getFullYear();
+  const fmt = (d, withYear) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: withYear ? 'numeric' : undefined });
+  return `${fmt(f, y(f) !== y(t))} – ${fmt(t, true)}`;
+}
+function dateRangeButton() {
+  const lab = el('span', { id: 'hq-range-label', text: rangeLabel() });
+  const b = el('button', { type: 'button', class: 'hq-date', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' }, icon('schedule'), lab);
+  const wrap = el('div', { class: 'hq-menu' }, b);
+  const close = () => { const p = $('.hq-date-pop', wrap); if (p) p.remove(); b.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', outside); };
+  const outside = (e) => { if (!wrap.contains(e.target)) close(); };
+  b.addEventListener('click', () => {
+    if ($('.hq-date-pop', wrap)) { close(); return; }
+    const r = getRange(), d = rangeDates(r);
+    const from = el('input', { type: 'date', value: d.from, 'aria-label': 'From' }), to = el('input', { type: 'date', value: d.to, 'aria-label': 'To' });
+    const apply = (nr) => { setRange(nr); lab.textContent = rangeLabel(); close(); render(); };
+    const pop = el('div', { class: 'hq-date-pop hq-sk', role: 'dialog', 'aria-label': 'Date range' },
+      el('div', { class: 'hq-chips' }, ...RANGES.filter((x) => x[0] !== 'custom').map(([k, l]) => el('button', { type: 'button', class: 'hq-chip', 'aria-pressed': String(r.preset === k), text: l, onclick: () => apply({ preset: k }) }))),
+      el('div', { class: 'two' }, el('label', {}, 'From', from), el('label', {}, 'To', to)),
+      el('div', { class: 'hq-formbar' }, btn('Use these dates', () => apply({ preset: 'custom', from: from.value, to: to.value }), 'hq-btn-primary hq-btn-sm')));
+    wrap.append(pop); b.setAttribute('aria-expanded', 'true');
+    setTimeout(() => document.addEventListener('click', outside), 0);
+  });
+  return wrap;
+}
+
 // ---------- shell ----------
 function buildShell() {
   const side = el('nav', { class: 'hq-side', 'aria-label': 'Team HQ' },
     el('a', { href: '#/today', class: 'hq-brand' }, logo(), el('div', {}, el('b', { text: 'Apali' }), el('span', { text: 'Team HQ' }))));
+  const navs = el('div', { class: 'hq-navs' });
   for (const r of ROUTES) {
-    if (r.group) { side.append(el('p', { class: 'hq-group', text: r.group })); continue; }
-    side.append(el('a', { href: '#/' + r.id, class: 'hq-nav', 'data-route': r.id }, icon(r.icon), el('span', { text: r.label }), el('span', { class: 'hq-badge', hidden: true })));
+    if (r.group) { navs.append(el('p', { class: 'hq-group', text: r.group })); continue; }
+    navs.append(el('a', { href: '#/' + r.id, class: 'hq-nav', 'data-route': r.id }, icon(r.icon), el('span', { text: r.label }), el('span', { class: 'hq-badge', hidden: true })));
   }
+  side.append(navs);
   side.append(el('div', { class: 'hq-me' }, el('span', { class: 'hq-av-dot', text: initials(S.me && S.me.name) }), el('span', { text: (S.me && S.me.name) || '' }), el('button', { type: 'button', text: 'Sign out', onclick: signOut })));
 
   const search = el('input', { type: 'search', placeholder: 'Search customers, jobs, requests…', 'aria-label': 'Search' });
@@ -257,8 +301,10 @@ function buildShell() {
     el('label', { class: 'hq-search' }, icon('search'), search),
     el('span', { class: 'hq-live' }, el('i'), el('span', { id: 'hq-updated', text: 'Live' })),
     el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Refresh', onclick: refresh }, icon('refresh')),
-    newMenu());
-  const mtop = el('header', { class: 'hq-mtop' }, logo('hq-logo'), el('b', { id: 'hq-mtitle', text: 'Team HQ' }), newMenu());
+    dateRangeButton(),
+    newMenu(),
+    el('span', { class: 'hq-me-dot', title: (S.me && S.me.name) || '', text: initials(S.me && S.me.name) }));
+  const mtop = el('header', { class: 'hq-mtop' }, logo('hq-logo'), el('b', { id: 'hq-mtitle', text: 'Team HQ' }), dateRangeButton(), newMenu());
 
   const bottom = el('nav', { class: 'hq-bottom lg', 'data-tone': 'rust', 'aria-label': 'Team HQ' }, el('span', { class: 'ind', 'aria-hidden': 'true' }));
   for (const id of PHONE_TABS) { const r = routeOf(id); bottom.append(el('a', { href: '#/' + id, 'data-route': id }, icon(r.icon), el('span', { text: r.id === 'crm' ? 'Requests' : r.label }))); }
@@ -268,15 +314,15 @@ function buildShell() {
 }
 function newMenu() {
   const wrap = el('div', { class: 'hq-menu' });
-  const btn = el('button', { type: 'button', class: 'hq-btn hq-btn-primary', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, icon('plus'), 'New');
+  const btn = el('button', { type: 'button', class: 'hq-btn hq-btn-primary hq-plus', 'aria-label': 'Create something new', 'aria-haspopup': 'true', 'aria-expanded': 'false' }, icon('plus'));
   const close = () => { const l = $('.hq-menu-list', wrap); if (l) l.remove(); btn.setAttribute('aria-expanded', 'false'); };
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     if ($('.hq-menu-list', wrap)) { close(); return; }
-    const item = (t, fn) => el('button', { type: 'button', text: t, onclick: () => { close(); fn(); } });
+    const item = (t, ico, fn) => el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); fn(); } }, icon(ico), t);
     wrap.append(el('div', { class: 'hq-menu-list', role: 'menu' },
-      item('New job', () => jobForm()), item('New lead', () => requestForm()), item('New customer', () => customerForm()),
-      item('Log a door', () => knockForm()), item('Add expense', () => expenseForm())));
+      item('New request', 'crm', () => requestForm()), item('New quote', 'calc', () => { S.draft = null; openQuote({}); }), item('New job', 'jobs', () => jobForm()),
+      el('hr'), item('New customer', 'customers', () => customerForm()), item('Log a door', 'doors', () => knockForm()), item('Add expense', 'expenses', () => expenseForm())));
     btn.setAttribute('aria-expanded', 'true');
     setTimeout(() => document.addEventListener('click', close, { once: true }), 0);
   });
@@ -403,7 +449,7 @@ function drawer(title, body, eyebrow) {
   const x = el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Close', onclick: closeDrawer }, icon('close'));
   const panel = el('div', { class: 'hq-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     el('div', { class: 'hq-panel-h' }, el('div', {}, eyebrow ? el('p', { class: 'hq-eyebrow', text: eyebrow }) : null, el('h2', { text: title })), x), body);
-  const shade = el('div', { class: 'hq-drawer', onclick: (e) => { if (e.target === shade) closeDrawer(); } }, panel);
+  const shade = el('div', { class: 'hq-drawer', onclick: (e) => { if (e.target === shade) closeDrawer(); } }, el('div', { class: 'hq-pwrap', onclick: (e) => e.stopPropagation() }, panel));
   shade.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
   document.body.append(shade);
   setTimeout(() => { const f = panel.querySelector('input:not([type=hidden]), select, textarea, button.hq-btn'); (f || x).focus(); }, 40);
@@ -681,56 +727,121 @@ function jobLine(j) {
 // ---------- views ----------
 function viewToday() {
   const now = new Date(), today = todayStr(), tomorrow = iso(addDays(now, 1));
-  const h = now.getHours();
-  const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
-  const wk0 = iso(monday(now)), wk1 = iso(addDays(monday(now), 7));
-  const m0 = iso(new Date(now.getFullYear(), now.getMonth(), 1)), m1 = iso(new Date(now.getFullYear(), now.getMonth() + 1, 1));
+  const first = (S.me && S.me.name.split(' ')[0]) || 'there';
+  const { from, to } = rangeDates(getRange());
+  const toEx = iso(addDays(parseDay(to), 1));
+  const inRange = doneIn(from, toEx);
+  const revenue = sum(inRange, 'price');
+  const wk0 = monday(now), thisWk = doneIn(iso(wk0), iso(addDays(wk0, 7))), lastWk = doneIn(iso(addDays(wk0, -7)), iso(wk0));
+  const wkNow = sum(thisWk, 'price'), wkLast = sum(lastWk, 'price');
+  const wkChange = wkLast ? Math.round(((wkNow - wkLast) / wkLast) * 1000) / 10 : null;
+  const unpaid = S.jobs.filter((j) => j.status === 'done' && !j.paid);
   const todays = jobsOn(today), tomorrows = jobsOn(tomorrow);
-  const weekJobs = S.jobs.filter((j) => j.scheduled_on >= wk0 && j.scheduled_on < wk1 && j.status !== 'cancelled');
-  const monthDone = doneIn(m0, m1);
 
-  // what needs a decision
+  // things that need a decision, as one short strip
   const needs = [];
-  S.requests.filter((r) => r.status === 'new').slice(0, 6).forEach((r) => needs.push({ ico: 'crm', k: 'New request', m: r.name, s: r.service + ' · ' + fmtWhen.format(new Date(r.created_at)), act: 'Reply', fn: () => requestForm(r) }));
-  S.requests.filter((r) => r.next_action_at && new Date(r.next_action_at) < now && !['won', 'lost'].includes(r.status)).forEach((r) => needs.push({ ico: 'clock', k: 'Follow-up due', m: r.next_action || 'Follow up', s: r.name, act: 'Open', fn: () => requestForm(r) }));
-  todays.filter((j) => j.status === 'scheduled').forEach((j) => needs.push({ ico: 'alert', k: 'Not confirmed', m: j.title, s: jobLine(j) + (j.start_time ? ' · ' + time12(j.start_time) : ''), act: 'Check job', fn: () => jobForm(j) }));
-  todays.concat(tomorrows).filter((j) => !(j.crew || []).length).forEach((j) => needs.push({ ico: 'team', k: 'No crew assigned', m: j.title, s: fmtShort.format(parseDay(j.scheduled_on)), act: 'Assign', fn: () => jobForm(j) }));
-  S.expenses.filter((x) => x.status === 'pending').forEach((x) => needs.push({ ico: 'expenses', k: 'Expense to approve', m: x.vendor + ' · ' + money(x.amount, true), s: (member(x.member_id) || {}).name || '', act: 'Review', fn: () => { location.hash = '#/approvals'; } }));
-  S.timeOff.filter((t) => t.status === 'pending').forEach((t) => needs.push({ ico: 'availability', k: 'Time off request', m: (member(t.member_id) || {}).name || 'Someone', s: fmtShort.format(parseDay(t.start_on)) + ' to ' + fmtShort.format(parseDay(t.end_on)), act: 'Review', fn: () => { location.hash = '#/approvals'; } }));
-  S.equipment.filter((e) => e.status === 'needs repair').forEach((e) => needs.push({ ico: 'wrench', k: 'Needs repair', m: e.name, s: e.notes || '', act: 'Open', fn: () => equipmentForm(e) }));
+  const nNew = S.requests.filter((r) => r.status === 'new').length;
+  const nDue = S.requests.filter((r) => r.next_action_at && new Date(r.next_action_at) < now && !['won', 'lost'].includes(r.status)).length;
+  const nAppr = S.expenses.filter((x) => x.status === 'pending').length + S.timeOff.filter((t) => t.status === 'pending').length;
+  const nCrew = todays.concat(tomorrows).filter((j) => !(j.crew || []).length).length;
+  const nRepair = S.equipment.filter((e) => e.status === 'needs repair').length;
+  if (nNew) needs.push([`${nNew} new request${nNew > 1 ? 's' : ''}`, '#/crm']);
+  if (nDue) needs.push([`${nDue} follow-up${nDue > 1 ? 's' : ''} due`, '#/crm']);
+  if (nAppr) needs.push([`${nAppr} to approve`, '#/approvals']);
+  if (nCrew) needs.push([`${nCrew} job${nCrew > 1 ? 's' : ''} without crew`, '#/schedule']);
+  if (nRepair) needs.push([`${nRepair} tool${nRepair > 1 ? 's' : ''} to repair`, '#/fleet']);
+  const recentWeb = S.requests.slice(0, 3).filter((r) => r.source === 'Website');
+  const alertsOff = recentWeb.length && recentWeb.every((r) => !r.text_sent && !r.email_sent);
 
-  const recent = S.requests.slice(0, 3);
-  const alertsOff = recent.length && recent.filter((r) => r.source === 'Website').length && recent.filter((r) => r.source === 'Website').every((r) => !r.text_sent && !r.email_sent);
+  // 1. the green money card
+  const moneyCard = el('section', { class: 'hq-card hq-t-money' },
+    el('div', { class: 'hq-card-h' }, el('div', {}, el('h2', { text: 'Revenue' }), el('p', { class: 'hq-note', text: rangeLabel() })), el('a', { href: '#/finance', class: 'hq-t-go', 'aria-label': 'Open Finance' }, icon('right'))),
+    el('div', { class: 'hq-t-moneybox hq-sk' }, el('span', { class: 'brand' }, logo(), 'Apali'),
+      el('p', { class: 'l', text: 'Finished jobs' }), el('p', { class: 'big' }, money(revenue, true)),
+      el('div', { class: 'foot' }, el('span', { text: `${inRange.length} job${inRange.length === 1 ? '' : 's'}` }), el('span', { text: inRange.length ? 'avg ' + money(revenue / inRange.length) : 'no jobs yet' }))));
+  const weekCard = el('section', { class: 'hq-card hq-t-week' },
+    el('p', { class: 'hq-note', text: 'This week' }),
+    el('div', { class: 'row' }, el('p', { class: 'v', text: (wkNow >= 0 ? '+' : '') + money(wkNow) }), wkChange != null ? el('span', { class: 'hq-t-chip' + (wkChange < 0 ? ' down' : ''), text: (wkChange >= 0 ? '+' : '') + wkChange + '%' }) : el('span', { class: 'hq-note', text: 'vs ' + money(wkLast) + ' last week' })));
 
-  const runRow = (j) => el('li', { class: 'hq-row', style: 'cursor:pointer', onclick: () => jobForm(j) },
-    el('span', { class: 'hq-time', text: j.start_time ? time12(j.start_time) : 'Any time' }), tag(j.status, label(JOB_STATUS, j.status)),
-    el('div', { class: 't' }, el('p', { class: 'm', text: j.title }), el('p', { class: 's', text: jobLine(j) })),
-    crewDots(j.crew), el('span', { class: 'r hq-money', text: money(j.price) }));
-  const open = S.requests.filter((r) => !['won', 'lost'].includes(r.status));
-  const quotedValue = sum(S.requests.filter((r) => r.status === 'quoted'), 'quote_amount');
+  // 2. jobs chart: the last six months, rounded hatched bars, this month in solid forest
+  const mode = S.ui.todayChart || 'rev';
+  const months = Array.from({ length: 6 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - 5 + i, 1)).map((d) => {
+    const js = doneIn(iso(d), iso(new Date(d.getFullYear(), d.getMonth() + 1, 1)));
+    return { label: d.toLocaleDateString('en-US', { month: 'short' }), rev: sum(js, 'price'), n: js.length };
+  });
+  const chartCard = el('section', { class: 'hq-card hq-t-chart' },
+    el('div', { class: 'hq-card-h' }, el('div', { class: 'hq-t-title' }, el('span', { class: 'hq-ico' }, icon('analytics')), el('h2', { text: mode === 'rev' ? 'Revenue by month' : 'Jobs by month' })),
+      el('div', { class: 'hq-t-toggle', role: 'group' }, ...[['rev', 'Revenue'], ['jobs', 'Jobs']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(mode === k), text: l, onclick: () => { S.ui.todayChart = k; render(); } })))),
+    pillChart(months.map((m) => ({ label: m.label, v: mode === 'rev' ? m.rev : m.n })), mode === 'rev'));
+
+  // 3. waiting on payment, with the last ten weeks of revenue drawn under it
+  const weeks = Array.from({ length: 10 }, (_, i) => { const a = addDays(wk0, (i - 9) * 7); return sum(doneIn(iso(a), iso(addDays(a, 7))), 'price'); });
+  const payCard = el('section', { class: 'hq-card hq-t-pay' },
+    el('div', { class: 'hq-card-h' }, el('div', {}, el('h2', { text: 'Waiting on payment' }), el('p', { class: 'hq-note', text: `${unpaid.length} finished job${unpaid.length === 1 ? '' : 's'} not paid` })), el('a', { href: '#/finance', class: 'hq-t-go', 'aria-label': 'Open Finance' }, icon('right'))),
+    el('p', { class: 'hq-t-balance', text: money(sum(unpaid, 'price'), true) }),
+    sparkArea(weeks),
+    el('div', { class: 'hq-t-pair' }, btn('Collect', () => { location.hash = '#/finance'; }, 'hq-btn-primary hq-btn-sm'), btn('Price a job', () => { S.draft = null; openQuote({}); }, 'hq-btn-quiet hq-btn-sm')));
+
+  // 4. today: the run and who is working
+  const working = S.team.filter((m) => m.active && memberStatus(m, today) === 'working');
+  const crewCard = el('section', { class: 'hq-card hq-t-today' },
+    el('div', { class: 'hq-card-h' }, el('div', { class: 'hq-t-title' }, el('span', { class: 'hq-ico' }, icon('today')), el('div', {}, el('h2', { text: "Today's run" }), el('p', { class: 'hq-note', text: `${todays.length} job${todays.length === 1 ? '' : 's'} today · ${tomorrows.length} tomorrow` })))),
+    todays.length ? el('ul', { class: 'hq-rows' }, ...todays.map((j) => el('li', { class: 'hq-row', style: 'cursor:pointer', onclick: () => jobForm(j) },
+      el('span', { class: 'hq-time', text: j.start_time ? time12(j.start_time) : 'Any time' }), el('div', { class: 't' }, el('p', { class: 'm', text: j.title }), el('p', { class: 's', text: jobLine(j) })), el('span', { class: 'r hq-money', text: money(j.price) })))) : el('p', { class: 'hq-empty', text: 'No jobs today.' }),
+    el('div', { class: 'hq-t-crew hq-sk' }, el('div', {}, el('p', { class: 'm', text: 'Working today' }), el('p', { class: 'hq-note', text: working.length ? working.map((m) => m.name.split(' ')[0]).join(', ') : 'Nobody scheduled' })),
+      el('a', { href: '#/team', class: 'hq-t-go', 'aria-label': 'Open Team' }, icon('right')),
+      el('div', { class: 'faces' }, ...working.slice(0, 4).map((m) => el('span', { class: 'hq-av-dot', title: m.name, text: initials(m.name) })), working.length > 4 ? el('span', { class: 'hq-av-dot more', text: '+' + (working.length - 4) }) : null)));
+
+  // 5. recent payments and requests
+  const tab = S.ui.todayTab || 'pay';
+  const payRows = S.jobs.filter((j) => j.status === 'done').sort((a, b) => (b.scheduled_on || '').localeCompare(a.scheduled_on || '')).slice(0, 6).map((j) => el('tr', { class: 'click', onclick: () => jobForm(j) },
+    el('td', {}, el('div', { class: 'hq-person' }, el('span', { class: 'hq-av-dot', text: initials((customer(j.customer_id) || {}).name || j.title) }), el('div', {}, el('p', { class: 'm', text: (customer(j.customer_id) || {}).name || j.title }), el('p', { class: 's', text: (service(j.service_id) || {}).name || j.title })))),
+    el('td', { text: j.scheduled_on ? fmtShort.format(parseDay(j.scheduled_on)) : '' }), el('td', {}, el('span', { class: 'hq-t-dot ' + (j.paid ? 'ok' : 'wait'), text: j.paid ? 'Paid' : 'Waiting' })), el('td', { class: 'num hq-money', text: money(j.price, true) })));
+  const reqRows = S.requests.slice(0, 6).map((r) => el('tr', { class: 'click', onclick: () => requestForm(r) },
+    el('td', {}, el('div', { class: 'hq-person' }, el('span', { class: 'hq-av-dot', text: initials(r.name) }), el('div', {}, el('p', { class: 'm', text: r.name }), el('p', { class: 's', text: (r.service || '') + (r.source ? ' · ' + r.source : '') })))),
+    el('td', { text: fmtShort.format(new Date(r.created_at)) }), el('td', {}, el('span', { class: 'hq-t-dot ' + (r.status === 'won' ? 'ok' : r.status === 'lost' ? 'off' : 'wait'), text: label(REQ_STATUS, r.status) })), el('td', { class: 'num hq-money', text: r.quote_amount ? money(r.quote_amount, true) : '–' })));
+  const tableCard = el('section', { class: 'hq-card hq-t-table' },
+    el('div', { class: 'hq-card-h' }, el('div', {}, el('h2', { text: tab === 'pay' ? 'Recent payments' : 'Recent requests' }), el('p', { class: 'hq-note', text: tab === 'pay' ? 'Finished jobs, newest first' : 'Website, door to door and manual' })),
+      el('div', { class: 'hq-t-toggle', role: 'group' }, ...[['pay', 'Payments'], ['req', 'Requests']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(tab === k), text: l, onclick: () => { S.ui.todayTab = k; render(); } })))),
+    table(tab === 'pay' ? ['Customer', 'Date', 'Status', 'Amount'] : ['Name', 'Received', 'Status', 'Quote'], tab === 'pay' ? payRows : reqRows, tab === 'pay' ? 'No finished jobs yet.' : 'No requests yet.'));
 
   return [
-    head(fmtLong.format(now), `${hello}, ${(S.me && S.me.name.split(' ')[0]) || 'there'}.`, needs.length ? `${needs.length} thing${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} you. Everything else is running.` : 'Nothing needs you right now.',
-      btn('New job', () => jobForm(), 'hq-btn-primary', 'plus'), btn('New lead', () => requestForm(), '', 'crm')),
-    alertsOff ? el('p', { class: 'hq-alert', text: 'Text and email alerts are not on yet, so new website requests only show up here. Add the Twilio and Resend keys in Supabase (Edge Functions, then Secrets) to get a text and an email for each one.' }) : null,
-    kpis(['Jobs today', todays.length, todays.filter((j) => j.status === 'done').length + ' done · ' + todays.filter((j) => j.status !== 'done').length + ' to go'],
-      ['Booked this week', money(sum(weekJobs, 'price')), weekJobs.length + ' jobs'],
-      ['Requests waiting', S.requests.filter((r) => r.status === 'new').length, 'Status still New', S.requests.some((r) => r.status === 'new')],
-      ['Revenue this month', money(sum(monthDone, 'price')), monthDone.length + ' jobs done']),
-    el('div', { class: 'hq-grid-7-5' },
-      card('Decisions first', 'Needs you', needs.length ? tag('new', String(needs.length)) : null,
-        needs.length ? el('ul', { class: 'hq-rows' }, ...needs.slice(0, 8).map((n) => el('li', { class: 'hq-row' }, el('span', { class: 'hq-ico' }, icon(n.ico)), el('div', { class: 't' }, el('p', { class: 'k', text: n.k }), el('p', { class: 'm', text: n.m }), el('p', { class: 's', text: n.s })), el('button', { type: 'button', class: 'hq-link r', text: n.act, onclick: n.fn })))) : el('p', { class: 'hq-empty', text: 'All caught up.' })),
-      card('Live operations', "Today's run", el('a', { href: '#/schedule', class: 'hq-link', text: 'Schedule' }),
-        todays.length ? el('ul', { class: 'hq-rows' }, ...todays.map(runRow)) : el('p', { class: 'hq-empty', text: 'No jobs today.' }))),
-    el('div', { class: 'hq-grid3' },
-      card('Next up', 'Tomorrow', el('span', { class: 'hq-note', text: tomorrows.length + ' job' + (tomorrows.length === 1 ? '' : 's') }),
-        tomorrows.length ? el('ul', { class: 'hq-rows' }, ...tomorrows.map((j) => el('li', { class: 'hq-row', style: 'cursor:pointer', onclick: () => jobForm(j) }, el('span', { class: 'hq-time', text: j.start_time ? time12(j.start_time) : 'Any' }), el('div', { class: 't' }, el('p', { class: 'm', text: j.title }), el('p', { class: 's', text: jobLine(j) })), el('span', { class: 'r hq-money', text: money(j.price) })))) : el('p', { class: 'hq-empty', text: 'Nothing booked tomorrow.' })),
-      card('Sales', 'Pipeline', el('a', { href: '#/crm', class: 'hq-link', text: 'Requests' }), el('ul', { class: 'hq-rows' },
-        statRow('Open requests', open.length), statRow('Follow-ups due', S.requests.filter((r) => r.next_action_at && new Date(r.next_action_at) < now && !['won', 'lost'].includes(r.status)).length), statRow('Out for quote', money(quotedValue)), statRow('Won this month', S.requests.filter((r) => r.status === 'won' && (r.updated_at || r.created_at) >= m0).length))),
-      card('Capacity', 'Team and fleet', el('a', { href: '#/team', class: 'hq-link', text: 'Team' }), el('ul', { class: 'hq-rows' },
-        statRow('Active team', S.team.filter((m) => m.active).length), statRow('Off today', S.team.filter((m) => m.active && ['off', 'unavailable'].includes(memberStatus(m, today))).length),
-        statRow('Equipment ready', S.equipment.filter((e) => e.status === 'ready').length + ' of ' + S.equipment.filter((e) => e.status !== 'retired').length)))),
+    el('div', { class: 'hq-t-hello' }, el('h1', {}, 'Welcome back, ', el('span', { text: first })),
+      el('div', { class: 'hq-t-needs' }, needs.length ? needs.map(([t, href]) => el('a', { href, class: 'hq-chip', text: t })) : el('span', { class: 'hq-note', text: 'Nothing needs you right now.' }))),
+    alertsOff ? el('p', { class: 'hq-alert', text: 'Text and email alerts are not on yet, so new website requests only show up here. Add the Twilio and Resend keys in Supabase to get a text and an email for each one.' }) : null,
+    el('div', { class: 'hq-t-grid' }, el('div', { class: 'hq-t-a' }, moneyCard, weekCard), chartCard, payCard, tableCard, crewCard),
   ];
+}
+// rounded, hatched bars; the last one (this month) solid with its value tagged above it
+function pillChart(data, isMoney) {
+  const W = 560, H = 230, P = 40, max = Math.max(isMoney ? 100 : 4, ...data.map((d) => d.v));
+  const top = Math.ceil(max / (isMoney ? 500 : 2)) * (isMoney ? 500 : 2) || 1;
+  const s = svgEl('svg', { viewBox: `0 0 ${W} ${H + 30}`, role: 'img', 'aria-label': data.map((d) => `${d.label} ${isMoney ? money(d.v) : d.v}`).join(', ') });
+  const defs = svgEl('defs'); const pat = svgEl('pattern', { id: 'hq-hatch', width: '9', height: '9', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(40)' });
+  pat.append(svgEl('rect', { width: '9', height: '9', class: 'hb1' }), svgEl('line', { x1: '0', y1: '0', x2: '0', y2: '9', class: 'hl' })); defs.append(pat); s.append(defs);
+  [0, 0.25, 0.5, 0.75, 1].forEach((f) => { const y = H - f * (H - 24); s.append(svgEl('line', { x1: P, x2: W, y1: y, y2: y, class: 'gl' })); const t = svgEl('text', { x: P - 8, y: y + 4, 'text-anchor': 'end', class: 'ax' }); t.textContent = isMoney ? (f * top >= 1000 ? '$' + (f * top / 1000).toFixed(f * top % 1000 ? 1 : 0) + 'k' : '$' + Math.round(f * top)) : String(Math.round(f * top)); s.append(t); });
+  const bw = (W - P) / data.length, w = Math.min(64, bw * 0.62);
+  data.forEach((d, i) => {
+    const h = Math.max(w, (d.v / top) * (H - 24)), x = P + i * bw + (bw - w) / 2, last = i === data.length - 1;
+    const r = svgEl('rect', { x, y: H - h, width: w, height: h, rx: w / 2, class: (last ? 'pb on' : 'pb') + (d.v ? '' : ' zero') }); const tt = svgEl('title'); tt.textContent = `${d.label}: ${isMoney ? money(d.v) : d.v}`; r.append(tt); s.append(r);
+    const t = svgEl('text', { x: x + w / 2, y: H + 22, 'text-anchor': 'middle', class: 'ax' }); t.textContent = d.label; s.append(t);
+    if (last) {
+      const lab = isMoney ? money(d.v) : String(d.v), tw = lab.length * 7.4 + 18, ty = H - h - 34;
+      s.append(svgEl('rect', { x: x + w / 2 - tw / 2, y: ty, width: tw, height: 22, rx: 11, class: 'tagb' }));
+      const tx = svgEl('text', { x: x + w / 2, y: ty + 15, 'text-anchor': 'middle', class: 'tagt' }); tx.textContent = lab; s.append(tx);
+      s.append(svgEl('circle', { cx: x + w / 2, cy: H - h + w / 2, r: 6, class: 'dot' }));
+    }
+  });
+  return el('div', { class: 'hq-chart hq-pill' }, s);
+}
+function sparkArea(vals) {
+  const W = 320, H = 90, max = Math.max(1, ...vals);
+  const x = (i) => (i / (vals.length - 1)) * W, y = (v) => H - 8 - (v / max) * (H - 20);
+  let d = `M${x(0)},${y(vals[0])}`;
+  for (let i = 1; i < vals.length; i++) { const cx = (x(i - 1) + x(i)) / 2; d += ` C${cx},${y(vals[i - 1])} ${cx},${y(vals[i])} ${x(i)},${y(vals[i])}`; }
+  const s = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': 'Revenue for the last ten weeks' });
+  s.append(svgEl('path', { d: d + ` L${W},${H} L0,${H} Z`, class: 'area' }), svgEl('path', { d, class: 'line' }));
+  return el('div', { class: 'hq-spark' }, s);
 }
 const statRow = (l, v) => el('li', { class: 'hq-row' }, el('span', { class: 't', text: l }), el('span', { class: 'r', style: 'font-weight:400', text: String(v) }));
 
@@ -1085,7 +1196,7 @@ function draftFromQuote(q) {
 }
 function openQuote({ request_id, job_id, id }) {
   const existing = id ? byId(S.quotes, id) : request_id ? quoteFor('request', request_id) : job_id ? quoteFor('job', job_id) : null;
-  if (existing) S.draft = draftFromQuote(existing);
+  if (existing) { S.draft = draftFromQuote(existing); S.draft.step = null; }
   else {
     const r = request_id && byId(S.requests, request_id), j = job_id && byId(S.jobs, job_id);
     S.draft = blankDraft({ request_id: request_id || null, job_id: job_id || null, customer_id: (r && r.customer_id) || (j && j.customer_id) || null, title: r ? `${r.service || 'Quote'} for ${r.name}` : j ? j.title : '' });
@@ -1113,118 +1224,144 @@ function viewPricing(q) {
   return [head('Money', 'Pricing', 'Same math as the pricing Sheet: man-hours × labor rate, materials with markup, dump fees at cost.'), nav, ...[].concat(body)];
 }
 
-// ---------- quote ----------
+// ---------- quote: one question at a time, like the website's quote form ----------
+const unitText = (u) => String(u || '').replace(/^per\s+/i, '');
+function quoteSteps(d) { return ['who', 'what', ...(d.picked || []).map((k) => 'qty:' + k), 'extras', 'price']; }
 function viewQuote() {
   if (!S.draft) S.draft = blankDraft();
   const d = S.draft;
+  if (!d.picked) d.picked = draftRows(d).filter((r) => d.qty[r.key] != null && d.qty[r.key] !== '').map((r) => r.key);
+  const steps = quoteSteps(d);
+  if (d.step == null) d.step = d.id ? steps.length - 1 : (d.request_id || d.job_id) ? 1 : 0;
+  d.step = Math.max(0, Math.min(d.step, steps.length - 1));
+  const stepId = steps[d.step];
   const { rows } = computeDraft(d);
-  const filter = { q: '' };
-  const lineOut = new Map();
-  // left: services to quantify, grouped by category
-  const list = el('div', { class: 'hq-pr-list' });
-  const groups = [];
-  for (const c of S.cats.concat(rows.some((r) => !S.cats.find((c2) => c2.name === r.line.category)) ? [{ name: 'Other' }] : [])) {
-    const rs = rows.filter((r) => (S.cats.find((c2) => c2.name === r.line.category) ? r.line.category : 'Other') === c.name);
-    if (!rs.length) continue;
-    const sec = el('section', { class: 'hq-pr-grp' }, el('h3', {}, c.name, c.labor_rate != null ? el('span', { text: `${money(c.labor_rate)}/man-hr · crew ${pctTxt(c.crew_pct)}` }) : null));
-    for (const r of rs) {
-      const input = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: '0', 'aria-label': `${r.line.name}, ${r.line.unit}` });
-      input.value = d.qty[r.key] ?? '';
-      const out = el('span', { class: 'hq-pr-lp' });
-      lineOut.set(r.key, out);
-      input.addEventListener('input', () => { const v = input.value.trim(); if (v === '') delete d.qty[r.key]; else d.qty[r.key] = v; update(); });
-      const row = el('label', { class: 'hq-pr-row', 'data-name': r.line.name.toLowerCase() + ' ' + r.line.unit.toLowerCase() },
-        el('span', { class: 'n' }, el('b', { text: r.line.name }), el('small', { text: r.line.unit })), out, input);
-      sec.append(row);
+  const rowOf = (k) => rows.find((r) => r.key === k);
+  const go = (n) => { d.step = Math.max(0, Math.min(n, quoteSteps(d).length - 1)); d.dir = n > (d._last ?? 0) ? 1 : -1; d._last = d.step; render(); const c = $('.hq-qw-card'); if (c) { const f = c.querySelector('input:not([type=checkbox]), button.qrow'); if (f && matchMedia('(pointer:fine)').matches) f.focus({ preventScroll: true }); } };
+  const next = el('button', { type: 'button', class: 'hq-btn hq-btn-rust', text: 'Next' });
+  next.addEventListener('click', () => go(d.step + 1));
+  const back = d.step > 0 ? el('button', { type: 'button', class: 'hq-qw-back', text: 'Back', onclick: () => go(d.step - 1) }) : null;
+  const pill = el('span', { class: 'hq-qw-total' });
+  const syncPill = () => { const { res } = computeDraft(d); pill.textContent = res.hasLines || res.override != null ? money(res.price, true) : ''; pill.hidden = !pill.textContent; return res; };
+  const qrow = (text, sub, on, onclick) => el('button', { type: 'button', class: 'qrow', 'aria-pressed': String(!!on), onclick }, el('i', { class: 'qr-dot', 'aria-hidden': 'true' }), el('span', { class: 'qr-t' }, el('b', { text }), sub ? el('small', { text: sub }) : null));
+  let body, q, hint = null, nextOk = true;
+
+  if (stepId === 'who') {
+    q = 'Who is this quote for?';
+    const box = el('div', { class: 'hq-qw-rows' });
+    const pick = (req, job) => { d.request_id = req; d.job_id = job; const r = req && byId(S.requests, req), j = job && byId(S.jobs, job); d.customer_id = (r && r.customer_id) || (j && j.customer_id) || null; d.title = r ? `${r.service || 'Quote'} for ${r.name}` : j ? j.title : ''; go(1); };
+    const list = (term) => {
+      const t = term.toLowerCase();
+      const reqs = S.requests.filter((r) => !['won', 'lost'].includes(r.status) && (!t || (r.name + ' ' + (r.service || '')).toLowerCase().includes(t))).slice(0, t ? 12 : 6);
+      const jobs = S.jobs.filter((j) => !['done', 'cancelled'].includes(j.status) && (!t || (j.title + ' ' + jobLine(j)).toLowerCase().includes(t))).slice(0, t ? 12 : 5);
+      box.replaceChildren(qrow('Just pricing it', 'Attach it to someone later', !d.request_id && !d.job_id && d.step > 0, () => pick(null, null)),
+        ...reqs.map((r) => qrow(r.name, `Request · ${r.service || ''} · ${label(REQ_STATUS, r.status)}`, d.request_id === r.id, () => pick(r.id, null))),
+        ...jobs.map((j) => qrow(j.title, `Job · ${jobLine(j)}${j.scheduled_on ? ' · ' + fmtShort.format(parseDay(j.scheduled_on)) : ''}`, d.job_id === j.id, () => pick(null, j.id))));
+    };
+    const find = el('input', { type: 'search', class: 'qin hq-qw-find', placeholder: 'Search requests and jobs', 'aria-label': 'Search requests and jobs' });
+    find.addEventListener('input', () => list(find.value.trim()));
+    list('');
+    body = [find, box];
+    nextOk = false; next.hidden = true;
+  } else if (stepId === 'what') {
+    q = 'What does the job need?';
+    hint = 'Tap everything that applies. You will give an amount for each next.';
+    const box = el('div', { class: 'hq-qw-rows grouped' });
+    const sel = new Set(d.picked);
+    for (const c of S.cats) {
+      const rs = rows.filter((r) => r.line.category === c.name);
+      if (!rs.length) continue;
+      box.append(el('p', { class: 'hq-qw-cat', text: c.name }));
+      for (const r of rs) {
+        const b = qrow(r.line.name, unitText(r.line.unit), sel.has(r.key), () => {
+          if (sel.has(r.key)) { sel.delete(r.key); delete d.qty[r.key]; } else sel.add(r.key);
+          d.picked = rows.map((x) => x.key).filter((k) => sel.has(k));
+          b.setAttribute('aria-pressed', String(sel.has(r.key)));
+          next.disabled = !d.picked.length; count.textContent = d.picked.length ? `${d.picked.length} picked` : '';
+          syncPill();
+        });
+        box.append(b);
+      }
     }
-    groups.push(sec); list.append(sec);
-  }
-  const find = searchBox('', 'Find a service', (v) => { filter.q = v.toLowerCase(); list.querySelectorAll('.hq-pr-row').forEach((rw) => { rw.hidden = !!filter.q && !rw.dataset.name.includes(filter.q); }); groups.forEach((g) => { g.hidden = ![...g.querySelectorAll('.hq-pr-row')].some((rw) => !rw.hidden); }); });
-
-  // right: the answer
-  const priceBig = el('p', { class: 'hq-pr-price' });
-  const priceNote = el('p', { class: 'hq-note' });
-  const crew = el('input', { type: 'number', min: '1', max: '20', step: '1', value: d.crew, 'aria-label': 'Crew size' });
-  crew.addEventListener('input', () => { d.crew = Math.max(1, Math.min(20, parseInt(crew.value, 10) || 1)); update(); });
-  const bag = el('input', { type: 'checkbox', checked: d.bagging });
-  bag.addEventListener('change', () => { d.bagging = bag.checked; update(); });
-  const over = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', placeholder: 'Calculated', value: d.override, 'aria-label': 'Your price' });
-  over.addEventListener('input', () => { d.override = over.value.trim(); update(); });
-  const dl = el('dl', { class: 'hq-pr-dl' });
-  const linesBox = el('ul', { class: 'hq-pr-lines' });
-  const title = el('input', { type: 'text', maxlength: '160', placeholder: 'e.g. Front beds, mulch and edging', value: d.title, 'aria-label': 'Quote name' });
-  title.addEventListener('input', () => { d.title = title.value; });
-  const attach = el('select', { 'aria-label': 'Attach to' },
-    el('option', { value: '', text: 'Not attached yet' }),
-    el('optgroup', { label: 'Requests' }, ...S.requests.filter((r) => r.status !== 'lost' || r.id === d.request_id).slice(0, 300).map((r) => el('option', { value: 'r:' + r.id, text: `${r.name} · ${r.service || 'Request'}`, selected: d.request_id === r.id }))),
-    el('optgroup', { label: 'Jobs' }, ...S.jobs.filter((j) => j.status !== 'cancelled' || j.id === d.job_id).slice().reverse().slice(0, 300).map((j) => el('option', { value: 'j:' + j.id, text: `${jobLine(j)}${j.scheduled_on ? ' · ' + fmtShort.format(parseDay(j.scheduled_on)) : ''}`, selected: d.job_id === j.id }))));
-  attach.addEventListener('change', () => {
-    const [k, id] = attach.value.split(':');
-    d.request_id = k === 'r' ? id : null; d.job_id = k === 'j' ? id : null;
-    const r = d.request_id && byId(S.requests, d.request_id), j = d.job_id && byId(S.jobs, d.job_id);
-    d.customer_id = (r && r.customer_id) || (j && j.customer_id) || d.customer_id;
-    if (!d.title) { d.title = r ? `${r.service || 'Quote'} for ${r.name}` : j ? j.title : ''; title.value = d.title; }
-  });
-  const saveBtn = btn(d.id ? 'Save changes' : 'Save quote', () => saveQuote(), 'hq-btn-primary');
-  const err = el('span', { class: 'hq-err', 'aria-live': 'polite' });
-  const frozen = d.snap ? el('p', { class: 'hq-note hq-pr-frozen' }, 'Priced with the rates saved on ', fmtShort.format(new Date((byId(S.quotes, d.id) || {}).updated_at || Date.now())), '. ',
-    el('button', { type: 'button', class: 'hq-link', text: 'Use current rates', onclick: () => { d.snap = null; d.settings = null; render(); toast('Repriced with current rates'); } })) : null;
-
-  const row = (label, value, cls) => [el('dt', { text: label, class: cls || null }), el('dd', { text: value, class: cls || null })];
-  const miniPrice = el('b'), miniSub = el('span');
-  const mini = el('button', { type: 'button', class: 'hq-pr-mini', 'aria-label': 'Show the quote total', onclick: () => summary.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) }, el('span', { class: 'l', text: 'Quote' }), miniPrice, miniSub);
-  function update() {
+    const count = el('span', { class: 'hq-qw-count', text: d.picked.length ? `${d.picked.length} picked` : '' });
+    body = [box, count];
+    nextOk = d.picked.length > 0;
+  } else if (stepId.startsWith('qty:')) {
+    const key = stepId.slice(4), r = rowOf(key);
+    if (!r) { d.picked = d.picked.filter((k) => k !== key); return viewQuote(); }
+    q = r.line.name;
+    hint = `How many, ${unitText(r.line.unit)}?`;
+    const input = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', class: 'qin hq-qw-num', placeholder: '0', 'aria-label': `${r.line.name}, ${unitText(r.line.unit)}`, value: d.qty[key] ?? '' });
+    const live = el('p', { class: 'hq-qw-live' });
+    const upd = () => {
+      const v = input.value.trim(); if (v === '') delete d.qty[key]; else d.qty[key] = v;
+      const res = syncPill(), l = res.lines.find((x) => x.key === key);
+      live.textContent = l && l.qty ? `${money(l.price, true)} · ${fmtN(l.mh)} man-hours${l.matBilled ? ' · materials ' + money(l.matBilled, true) : ''}` : 'Type an amount, or 0 to skip it.';
+      next.disabled = v === '' || !(Number(v) >= 0);
+    };
+    input.addEventListener('input', upd);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !next.disabled) { e.preventDefault(); go(d.step + 1); } });
+    const note = (byId(S.rates, key) || {}).notes;
+    body = [el('div', { class: 'hq-qw-field' }, input, el('span', { class: 'unit', text: unitText(r.line.unit) })), live, note ? el('p', { class: 'hq-qw-tip', text: note }) : null];
+    setTimeout(upd, 0);
+    nextOk = d.qty[key] != null && d.qty[key] !== '';
+  } else if (stepId === 'extras') {
+    q = 'Anything else?';
+    hint = 'Crew size sets time on site. Bagging adds ' + money(S.settings.bagging_fee) + ' on top.';
+    const crewOut = el('b', { text: String(d.crew) });
+    const step = (n) => { d.crew = Math.max(1, Math.min(20, d.crew + n)); crewOut.textContent = String(d.crew); };
+    const over = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.01', class: 'qin', placeholder: 'Leave blank to use the calculated price', value: d.override, 'aria-label': 'Your price' });
+    over.addEventListener('input', () => { d.override = over.value.trim(); syncPill(); });
+    const bag = qrow(`Bag the clippings (+${money(S.settings.bagging_fee)})`, 'Kept by the company', d.bagging, () => { d.bagging = !d.bagging; bag.setAttribute('aria-pressed', String(d.bagging)); syncPill(); });
+    body = [el('div', { class: 'hq-qw-crew' }, el('span', { text: 'Crew' }), el('button', { type: 'button', class: 'hq-qw-step', 'aria-label': 'One fewer', text: '−', onclick: () => step(-1) }), crewOut, el('button', { type: 'button', class: 'hq-qw-step', 'aria-label': 'One more', text: '+', onclick: () => step(1) }), el('span', { class: 'hq-note', text: 'people' })),
+      el('div', { class: 'hq-qw-rows' }, bag),
+      el('div', { class: 'hq-qw-field' }, el('label', { class: 'unit', text: 'Your price (optional)' }), over)];
+  } else {
+    // the answer
     const { res } = computeDraft(d);
-    miniPrice.textContent = res.hasLines || res.override != null ? money(res.price, true) : '$0';
-    miniSub.textContent = res.hasLines ? `${fmtN(res.manHours)} man-hrs · crew ${money(res.pool, true)}` : 'Type a quantity';
-    for (const l of res.lines) { const o = lineOut.get(l.key); if (o) o.textContent = l.qty ? money(l.price, true) : ''; }
-    for (const [k, o] of lineOut) if (!res.lines.some((l) => l.key === k && l.qty)) o.textContent = '';
-    priceBig.textContent = res.hasLines || res.override != null ? money(res.price, true) : '$0';
-    priceNote.textContent = !res.hasLines && res.override == null ? 'Type a quantity to start.'
-      : res.override != null ? `Your price. Calculated: ${money(res.calculated + (d.bagging ? Number(S.settings.bagging_fee) : 0), true)}.`
-      : res.minimumApplied ? `Minimum ${money(res.minimum)} applied${res.mowingOnly ? ' (mowing only)' : ''}. Lines add up to ${money(res.totals.sum, true)}.${res.bagging ? ` Bagging +${money(res.bagging)}.` : ''}`
-      : `Lines add up to ${money(res.totals.sum, true)}, rounded up to the next ${money(S.settings.round_to)}.${res.bagging ? ` Bagging +${money(res.bagging)}.` : ''}`;
-    dl.replaceChildren(
-      ...row('Labor', money(res.totals.labor, true)), ...row('Materials (with markup)', money(res.totals.matBilled, true)), ...row('Dump fees', money(res.totals.disposal, true)),
-      ...(res.bagging ? row('Bagging', money(res.bagging, true)) : []),
-      ...row('Man-hours', fmtN(res.manHours)), ...row('Time on site', fmtN(res.onSite) + ' h with ' + d.crew),
-      ...row('Crew pay pool', money(res.pool, true), 'em'), ...row('Crew pay per man-hour', money(res.poolPerMh, true)),
-      ...row('Materials & dump cost', money(res.materials, true)), ...row('Company keeps', money(res.keeps, true), 'em'));
+    q = res.hasLines || res.override != null ? money(res.price, true) : '$0';
+    hint = !res.hasLines && res.override == null ? 'Add at least one amount.' : res.override != null ? `Your price. Calculated: ${money(res.calculated + (d.bagging ? Number(S.settings.bagging_fee) : 0), true)}.` : res.minimumApplied ? `Minimum ${money(res.minimum)} applied${res.mowingOnly ? ' (mowing only)' : ''}; lines add up to ${money(res.totals.sum, true)}.${res.bagging ? ' Bagging +' + money(res.bagging) + '.' : ''}` : `Lines add up to ${money(res.totals.sum, true)}, rounded up to the next ${money(S.settings.round_to)}.${res.bagging ? ' Bagging +' + money(res.bagging) + '.' : ''}`;
+    const row = (l, v, em) => [el('dt', { text: l }), el('dd', { class: em ? 'em' : null, text: v })];
+    const title = el('input', { type: 'text', class: 'qin', maxlength: '160', placeholder: 'Name this quote', value: d.title, 'aria-label': 'Quote name' });
+    title.addEventListener('input', () => { d.title = title.value; });
+    const err = el('span', { class: 'hq-err', 'aria-live': 'polite' });
+    const r0 = d.request_id && byId(S.requests, d.request_id), j0 = d.job_id && byId(S.jobs, d.job_id);
+    const save = el('button', { type: 'button', class: 'hq-btn hq-btn-rust', text: d.id ? 'Save changes' : r0 ? 'Save to ' + r0.name.split(' ')[0] + "'s request" : j0 ? 'Save to the job' : 'Save quote' });
+    save.disabled = !(res.hasLines || res.override != null);
+    save.addEventListener('click', async () => {
+      const { res: rr, st } = computeDraft(d);
+      const lines = rr.lines.filter((l) => l.qty !== '' && l.qty != null).map((l) => ({ rate_id: l.rate_id || null, name: l.name, category: l.category, kind: l.kind, unit: l.unit, mh: l.mh, cost: l.cost, markup: l.markup, disposal: l.disposal, labor_rate: l.labor_rate, crew_pct: l.crew_pct, qty: Number(l.qty) }));
+      const rowv = { request_id: d.request_id, job_id: d.job_id, customer_id: d.customer_id, title: (d.title || '').trim() || null, crew_size: d.crew, bagging: d.bagging, override_price: rr.override, lines, settings: st,
+        price: Math.round(rr.price * 100) / 100, crew_pool: Math.round(rr.pool * 100) / 100, materials_cost: Math.round(rr.materials * 100) / 100, man_hours: Math.round(rr.manHours * 100) / 100, updated_at: new Date().toISOString() };
+      if (!d.id) rowv.created_by = S.me && S.me.id;
+      save.disabled = true; err.textContent = '';
+      try {
+        const saved = await write('quotes', rowv, d.id);
+        if (d.request_id) { const r = byId(S.requests, d.request_id); await write('quote_requests', { quote_amount: rowv.price, status: r && ['new', 'contacted'].includes(r.status) ? 'quoted' : r && r.status, updated_at: new Date().toISOString() }, d.request_id); }
+        if (d.job_id) await write('jobs', { price: rowv.price, quote_id: saved.id, crew_pool: rowv.crew_pool, materials_cost: rowv.materials_cost }, d.job_id);
+        const keepStep = d.step; S.draft = draftFromQuote(saved); S.draft.step = keepStep;
+        toast(d.request_id ? 'Quote saved to the request' : d.job_id ? 'Quote saved to the job' : 'Quote saved'); render();
+      } catch (e) { err.textContent = e.message || 'That did not save.'; save.disabled = false; }
+    });
     const used = res.lines.filter((l) => l.qty);
-    linesBox.replaceChildren(...used.map((l) => el('li', {}, el('span', {}, l.name, el('small', { text: ` ${fmtN(l.qty, l.qty % 1 ? 2 : 0)} ${l.unit.replace(/^per /, '× ')}` })), el('b', { text: money(l.price, true) }))));
-    saveBtn.disabled = !(res.hasLines || res.override != null);
+    body = [
+      d.snap ? el('p', { class: 'hq-qw-tip' }, 'Priced with the rates saved on this quote. ', el('button', { type: 'button', class: 'hq-qw-back', text: 'Use current rates', onclick: () => { d.snap = null; d.settings = null; render(); toast('Repriced with current rates'); } })) : null,
+      el('ul', { class: 'hq-qw-lines' }, ...used.map((l) => el('li', {}, el('button', { type: 'button', class: 'hq-qw-edit', 'aria-label': 'Change ' + l.name, onclick: () => go(quoteSteps(d).indexOf('qty:' + l.key)) }, el('span', {}, l.name, el('small', { text: ` ${fmtN(l.qty, l.qty % 1 ? 2 : 0)} ${unitText(l.unit)}` }))), el('b', { text: money(l.price, true) })))),
+      el('dl', { class: 'hq-qw-dl' }, ...row('Labor', money(res.totals.labor, true)), ...row('Materials (with markup)', money(res.totals.matBilled, true)), ...row('Dump fees', money(res.totals.disposal, true)), ...(res.bagging ? row('Bagging', money(res.bagging, true)) : []),
+        ...row('Man-hours', fmtN(res.manHours)), ...row('Time on site', `${fmtN(res.onSite)} h with ${d.crew}`), ...row('Crew pay pool', money(res.pool, true), 1), ...row('Crew pay per man-hour', money(res.poolPerMh, true)), ...row('Materials & dump cost', money(res.materials, true)), ...row('Company keeps', money(res.keeps, true), 1)),
+      el('div', { class: 'hq-qw-field' }, el('label', { class: 'unit', text: r0 ? 'For ' + r0.name : j0 ? 'For ' + j0.title : 'Not attached' }), title),
+      el('div', { class: 'hq-qw-bar' }, save, el('button', { type: 'button', class: 'hq-qw-back', text: 'Change who it is for', onclick: () => go(0) }), d.job_id ? el('button', { type: 'button', class: 'hq-qw-back', text: 'Crew pay', onclick: () => { location.hash = '#/pricing?tab=crew&job=' + d.job_id; } }) : null, err)];
+    next.hidden = true;
   }
-  async function saveQuote() {
-    const { res, st } = computeDraft(d);
-    const lines = res.lines.filter((l) => l.qty !== '' && l.qty != null).map((l) => ({ rate_id: l.rate_id || null, name: l.name, category: l.category, kind: l.kind, unit: l.unit, mh: l.mh, cost: l.cost, markup: l.markup, disposal: l.disposal, labor_rate: l.labor_rate, crew_pct: l.crew_pct, qty: Number(l.qty) }));
-    const row = { request_id: d.request_id, job_id: d.job_id, customer_id: d.customer_id, title: d.title.trim() || null, crew_size: d.crew, bagging: d.bagging, override_price: res.override, lines, settings: st,
-      price: Math.round(res.price * 100) / 100, crew_pool: Math.round(res.pool * 100) / 100, materials_cost: Math.round(res.materials * 100) / 100, man_hours: Math.round(res.manHours * 100) / 100, updated_at: new Date().toISOString() };
-    if (!d.id) row.created_by = S.me && S.me.id;
-    saveBtn.disabled = true; err.textContent = '';
-    try {
-      const saved = await write('quotes', row, d.id);
-      if (d.request_id) { const r = byId(S.requests, d.request_id); await write('quote_requests', { quote_amount: row.price, status: r && ['new', 'contacted'].includes(r.status) ? 'quoted' : r && r.status, updated_at: new Date().toISOString() }, d.request_id); }
-      if (d.job_id) await write('jobs', { price: row.price, quote_id: saved.id, crew_pool: row.crew_pool, materials_cost: row.materials_cost }, d.job_id);
-      S.draft = draftFromQuote(saved);
-      toast(d.request_id ? 'Quote saved to the request' : d.job_id ? 'Quote saved to the job' : 'Quote saved');
-      render();
-    } catch (e) { err.textContent = e.message || 'That did not save.'; saveBtn.disabled = false; }
-  }
-  const summary = el('aside', { class: 'hq-card hq-pr-sum' },
-    el('div', { class: 'hq-pr-top' }, el('p', { class: 'hq-eyebrow', text: d.id ? 'Saved quote' : 'New quote' }), btn('Start over', () => { S.draft = blankDraft(); render(); }, 'hq-btn-quiet hq-btn-sm')),
-    priceBig, priceNote, frozen,
-    el('div', { class: 'hq-pr-opts' },
-      el('label', {}, el('span', { text: 'Crew' }), crew),
-      el('label', {}, el('span', { text: 'Your price' }), over),
-      el('label', { class: 'chk' }, bag, el('span', { text: `Bagging +${money(S.settings.bagging_fee)}` }))),
-    dl, linesBox,
-    el('div', { class: 'hq-field' }, el('label', { text: 'Quote name' }), title),
-    el('div', { class: 'hq-field' }, el('label', { text: 'Attach to' }), attach),
-    el('div', { class: 'hq-formbar' }, saveBtn, d.job_id ? btn('Crew pay', () => { location.hash = '#/pricing?tab=crew&job=' + d.job_id; }) : null, err));
-  update();
-  // the phone price bar steps aside once the full summary is on screen
-  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => mini.classList.toggle('off', e.isIntersecting)), { threshold: 0.05 }); io.observe(summary); }
-  return el('div', { class: 'hq-pr-grid' }, el('section', { class: 'hq-card hq-pr-left' }, find, list), summary, mini);
+  next.disabled = !nextOk;
+  syncPill();
+  const card = el('section', { class: 'hq-qw-card' + (stepId === 'price' ? ' is-price' : ''), 'data-dir': String(d.dir || 1) },
+    el('div', { class: 'hq-qw-top' }, el('span', { class: 'k', text: d.id ? 'Saved quote' : 'New quote' }), pill, el('span', { class: 'n', text: `${d.step + 1} of ${steps.length}` })),
+    el('div', { class: 'hq-qw-prog', 'aria-hidden': 'true' }, el('i', { style: `transform:scaleX(${((d.step + 1) / steps.length).toFixed(3)})` })),
+    el('h2', { class: 'hq-qw-q' + (stepId === 'price' ? ' price' : ''), text: q }), hint ? el('p', { class: 'hq-qw-hint', text: hint }) : null,
+    el('div', { class: 'hq-qw-body' }, ...[].concat(body).filter(Boolean)),
+    el('div', { class: 'hq-qw-bar' }, next.hidden ? null : next, back, el('button', { type: 'button', class: 'hq-qw-back right', text: 'Start over', onclick: () => { S.draft = blankDraft(); render(); } })));
+  return el('div', { class: 'hq-qw' }, card);
 }
 
 function viewSavedQuotes() {
