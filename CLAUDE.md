@@ -59,6 +59,7 @@ If any is missing, do not remove it from the page or swap in a stock photo: tell
 - Phones and touch tablets (`(max-width:760px),(pointer:coarse)`, `lite` in `hero.js` + a media block at the end of `styles.css`) get a lighter version: no moss layers or camera banking in How we work, fewer pebbles, no stone/paper/button drop shadows, no buzzing noise line, 4 concept photos instead of 6, untilted showcase photos. Keep new effects off phones unless they are transform/opacity only on a few small elements.
 - The sun mark is fixed top left (`.mark > .mk-turn > svg.mk-spin`; the viewBox is centred on the sun's centre so turning never clips it), turns on scroll, swaps cream/rust by section (`data-logo` on sections), and spins + scrolls to top on click.
 - Pivot: natural gardens, native plantings and hardscapes first; mowing is a smaller "ongoing care" mention. Always push all-electric.
+- Every Detail cross-links (Wiley's mobile car detailing business, everydetail.co, where Aidan started on the crew): one quiet line each in the menu side panel (all pages), the footer bottom row, under the About text, the quote thank-you step (home + quote page) and the end of `services.html`. Links carry `utm_source=apalilandscaping&utm_medium=referral&utm_campaign=<spot>` and open in a new tab. Don't call it a partner or sister company.
 - Never invent reviews, numbers or claims. Reviews on the page are real and quoted word for word.
 
 ## Quote form

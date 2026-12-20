@@ -365,3 +365,7 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 /* Sketch-style stars: a loose marker fill, pencil hatching, two overshooting outlines (drawn in the #st symbols) */
 .rz-stars svg,.rz-mini svg{fill:none}
 
+/* Every Detail cross-links: quiet, one line each */
+.mn-side .mn-ed{max-width:26ch;margin-top:14px;padding-top:14px;font-size:14px;line-height:1.5;color:color-mix(in srgb,var(--cream) 72%,transparent);background:linear-gradient(color-mix(in srgb,var(--cream) 25%,transparent),color-mix(in srgb,var(--cream) 25%,transparent)) 0 0/40px 1px no-repeat}
+.mn-side .mn-ed a{color:var(--cream)}
+.ab-copy .ab-ed{font-size:15px;line-height:1.55;color:var(--moss);max-width:40ch}
