@@ -5,6 +5,7 @@
 // Everything from visitors and the team (names, notes, addresses) is written with textContent, never HTML.
 
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { priceQuote, splitPool, overhead, monthlySplit } from './admin-pricing.js?v=20261220';
 
 window.__apaliAdminStarted = true;
 
@@ -69,6 +70,7 @@ const ICONS = {
   leaf: 'M5 19c0-8 6-13.5 14.5-14-1 8.4-6.3 14-14.5 14zM5 19l7.5-7.5',
   camera: 'M4.5 8h3l1.5-2.5h6L16.5 8h3v11h-15zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   download: 'M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+  calc: 'M6.5 3.5h11v17h-11zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h3',
 };
 function icon(name) {
   const s = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
@@ -77,7 +79,7 @@ function icon(name) {
 }
 function logo(cls) { const s = svgEl('svg', { viewBox: '0 0 160 160', class: cls || '', 'aria-hidden': 'true' }); s.append(svgEl('use', { href: '#apali-mark' })); return s; }
 
-const money = (n, cents) => (n == null || n === '' || isNaN(n)) ? '–' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
+const money = (n, cents) => (n == null || n === '' || isNaN(n)) ? '–' : (Number(n) < 0 && Math.abs(Number(n)) >= (cents ? 0.005 : 0.5) ? '-$' : '$') + Math.abs(Number(n)).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
 const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '–');
 const fmtShort = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
 const fmtLong = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -100,7 +102,8 @@ const dayDiff = (a, b) => Math.round((parseDay(a) - parseDay(b)) / DAY);
 const S = {
   session: null, me: null,
   requests: [], customers: [], jobs: [], services: [], team: [], codes: new Map(), availability: [], timeOff: [],
-  expenses: [], equipment: [], knocks: [], visits: [], settings: { hourly_rate: 40, mowing_minimum: 40, bagging_fee: 5 },
+  expenses: [], equipment: [], knocks: [], visits: [], settings: { hourly_rate: 40, mowing_minimum: 45, bagging_fee: 5, min_job: 50, round_to: 5, default_crew: 2, min_wage: 7.25, billable_hours: 100, kept_pct: 0.25 },
+  rates: [], cats: [], tiers: [], ohItems: [], ohEquip: [], quotes: [], draft: null,
   loadedAt: 0, ui: { reqFilter: 'all', reqQ: '', jobFilter: 'upcoming', jobQ: '', custQ: '', expFilter: 'approve', week: monday(new Date()), availWeek: monday(new Date()), finMonth: null, knockWho: 'all' },
 };
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -162,7 +165,7 @@ async function loadAll() {
     db.from('customers').select('*').order('name').limit(5000),
     db.from('jobs').select('*').order('scheduled_on', { ascending: true, nullsFirst: false }).limit(5000),
     db.from('services').select('*').order('sort'),
-    db.from('team_members').select('id, created_at, name, title, login_email, email, phone, is_owner, active, sort').order('sort'),
+    db.from('team_members').select('id, created_at, name, title, login_email, email, phone, is_owner, active, sort, tier, profit_share').order('sort'),
     db.rpc('member_has_code'),
     db.from('availability').select('*').gte('day', iso(addDays(new Date(), -60))),
     db.from('time_off').select('*').order('start_on', { ascending: false }).limit(500),
@@ -171,6 +174,12 @@ async function loadAll() {
     db.from('door_knocks').select('*').order('created_at', { ascending: false }).limit(5000),
     db.from('page_views').select('created_at, path, referrer_host, device, new_session').gte('created_at', since).limit(60000),
     db.from('business_settings').select('*').eq('id', 1).maybeSingle(),
+    db.from('pricing_rates').select('*').order('sort'),
+    db.from('pricing_categories').select('*').order('sort'),
+    db.from('crew_tiers').select('*').order('sort'),
+    db.from('overhead_items').select('*').order('sort'),
+    db.from('overhead_equipment').select('*').order('sort'),
+    db.from('quotes').select('*').order('updated_at', { ascending: false }).limit(1000),
   ]);
   const err = q.find((r) => r.error);
   if (err) throw err.error;
@@ -178,9 +187,10 @@ async function loadAll() {
   S.codes = new Map((q[5].data || []).map((r) => [r.id, r.has_code]));
   [S.availability, S.timeOff, S.expenses, S.equipment, S.knocks, S.visits] = q.slice(6, 12).map((r) => r.data || []);
   if (q[12].data) S.settings = q[12].data;
+  [S.rates, S.cats, S.tiers, S.ohItems, S.ohEquip, S.quotes] = q.slice(13, 19).map((r) => r.data || []);
   S.loadedAt = Date.now();
 }
-const TABLES = { quote_requests: 'requests', customers: 'customers', jobs: 'jobs', services: 'services', team_members: 'team', availability: 'availability', time_off: 'timeOff', expenses: 'expenses', equipment: 'equipment', door_knocks: 'knocks', business_settings: null };
+const TABLES = { quote_requests: 'requests', customers: 'customers', jobs: 'jobs', services: 'services', team_members: 'team', availability: 'availability', time_off: 'timeOff', expenses: 'expenses', equipment: 'equipment', door_knocks: 'knocks', business_settings: null, pricing_rates: 'rates', pricing_categories: 'cats', crew_tiers: 'tiers', overhead_items: 'ohItems', overhead_equipment: 'ohEquip', quotes: 'quotes' };
 async function write(table, values, id, idCol = 'id') {
   const q = id != null ? db.from(table).update(values).eq(idCol, id) : db.from(table).insert(values);
   const { data, error } = await q.select();
@@ -192,11 +202,11 @@ async function write(table, values, id, idCol = 'id') {
   } else if (table === 'business_settings' && data && data[0]) S.settings = data[0];
   return data && data[0];
 }
-async function remove(table, id) {
-  const { error } = await db.from(table).delete().eq('id', id);
+async function remove(table, id, idCol = 'id') {
+  const { error } = await db.from(table).delete().eq(idCol, id);
   if (error) throw error;
   const key = TABLES[table];
-  if (key) S[key] = S[key].filter((x) => x.id !== id);
+  if (key) S[key] = S[key].filter((x) => x[idCol] !== id);
 }
 
 // ---------- routes ----------
@@ -218,7 +228,8 @@ const ROUTES = [
   { group: 'Growth' },
   { id: 'marketing', label: 'Marketing', icon: 'marketing', view: viewMarketing },
   { group: 'Money' },
-  { id: 'services', label: 'Services & pricing', icon: 'services', view: viewServices },
+  { id: 'pricing', label: 'Pricing', icon: 'calc', view: viewPricing },
+  { id: 'services', label: 'Services', icon: 'services', view: viewServices },
   { id: 'finance', label: 'Finance', icon: 'finance', view: viewFinance },
   { id: 'analytics', label: 'Analytics', icon: 'analytics', view: viewAnalytics },
 ];
@@ -463,7 +474,9 @@ const serviceOpts = (blank = 'Choose a service') => opts(S.services.filter((s) =
 // ---------- forms per record ----------
 function jobForm(job = {}, prefill = {}) {
   const j = { ...prefill, ...job };
-  drawer(job.id ? 'Edit job' : 'New job', form([
+  drawer(job.id ? 'Edit job' : 'New job', el('div', {}, job.id ? el('div', { class: 'hq-formbar', style: 'padding:0 0 18px' },
+    btn(quoteFor('job', job.id) ? 'Open quote' : 'Price this job', () => { closeDrawer(); openQuote({ job_id: job.id }); }, '', 'calc'),
+    btn('Crew pay', () => { closeDrawer(); location.hash = '#/pricing?tab=crew&job=' + job.id; }, '', 'team')) : null, form([
     { name: 'title', label: 'What is the job', required: true, value: j.title, placeholder: 'e.g. Front bed refresh' },
     { name: 'customer_id', label: 'Customer', type: 'select', options: customerOpts(), value: j.customer_id, col: 1 },
     { name: 'service_id', label: 'Service', type: 'select', options: serviceOpts('Other'), value: j.service_id, col: 1 },
@@ -480,7 +493,7 @@ function jobForm(job = {}, prefill = {}) {
     submit: job.id ? 'Save job' : 'Add job',
     onSave: async (v) => { if (prefill.request_id && !job.id) v.request_id = prefill.request_id; await write('jobs', v, job.id); toast(job.id ? 'Job saved' : 'Job added'); },
     onDelete: job.id ? () => remove('jobs', job.id) : null, deleteLabel: 'Delete job',
-  }), job.id ? 'Operations' : 'New');
+  })), job.id ? 'Operations' : 'New');
 }
 function customerForm(c = {}, after) {
   drawer(c.id ? 'Edit customer' : 'New customer', form([
@@ -504,7 +517,8 @@ function requestForm(r = {}) {
       el('dt', { text: 'Alerts' }), el('dd', { text: (r.text_sent ? 'Text sent' : 'No text') + ', ' + (r.email_sent ? 'email sent' : 'no email') }),
       r.customer_id ? el('dt', { text: 'Customer' }) : null, r.customer_id ? el('dd', {}, el('a', { href: '#/customers?id=' + r.customer_id, class: 'hq-link', onclick: closeDrawer, text: (customer(r.customer_id) || {}).name || 'Open' })) : null) : null,
     r.id ? el('div', { class: 'hq-formbar', style: 'padding:0 0 18px' },
-      btn(r.customer_id ? 'Book a job' : 'Make customer and book a job', () => convertRequest(r), 'hq-btn-primary', 'plus')) : null,
+      btn(r.customer_id ? 'Book a job' : 'Make customer and book a job', () => convertRequest(r), 'hq-btn-primary', 'plus'),
+      btn(quoteFor('request', r.id) ? 'Open quote' : 'Price this job', () => { closeDrawer(); openQuote({ request_id: r.id }); }, '', 'calc')) : null,
     form([
       { name: 'name', label: 'Name', required: true, value: r.name },
       { name: 'phone', label: 'Phone', type: 'tel', value: r.phone, col: 1 },
@@ -612,11 +626,14 @@ function memberForm(m = {}) {
     { name: 'title', label: 'Role', value: m.title, placeholder: 'e.g. Crew' },
     { name: 'phone', label: 'Phone', type: 'tel', value: m.phone, col: 1 },
     { name: 'email', label: 'Email', type: 'email', value: m.email, col: 1 },
+    { name: 'tier', label: 'Crew pay tier', type: 'select', options: S.tiers.map((t) => [t.name, `${t.name} (${Number(t.weight).toFixed(2)})`]), value: m.tier || (S.tiers[0] && S.tiers[0].name), col: 1 },
+    { name: 'profit_share', label: 'Share of monthly profit (%)', type: 'number', step: '1', min: '0', value: m.id ? Math.round((Number(m.profit_share) || 0) * 10000) / 100 : 0, col: 1 },
     m.is_owner ? { type: 'note', text: 'The owner is always active.' } : { name: 'active', label: 'Active', type: 'checkbox', text: 'Active on the team (can sign in)', value: m.id ? m.active : true },
   ], {
     submit: m.id ? 'Save' : 'Add',
     onSave: async (v) => {
       if (m.is_owner) delete v.active;
+      v.profit_share = Math.min(1, Math.max(0, (Number(v.profit_share) || 0) / 100));
       if (!m.id) v.login_email = (v.name.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '') || 'crew') + '.' + Math.random().toString(36).slice(2, 6) + '@team.apalilandscaping.com';
       const row = await write('team_members', v, m.id);
       toast(m.id ? 'Saved' : 'Added. Set their code next.');
@@ -942,13 +959,14 @@ function viewTeam() {
   return [
     head('Team', 'Team', 'Who is working, who is out, and who can sign in. Open anyone to set their code.', btn('Availability', () => { location.hash = '#/availability'; }, '', 'availability'), btn('Add member', () => memberForm(), 'hq-btn-primary', 'plus')),
     kpis(['Active team', active.length], ['Working today', active.filter((m) => memberStatus(m, today) === 'working').length], ['Out today', active.filter((m) => ['off', 'unavailable'].includes(memberStatus(m, today))).length], ['Time off waiting', S.timeOff.filter((t) => t.status === 'pending').length, null, S.timeOff.some((t) => t.status === 'pending')]),
-    el('section', { class: 'hq-card' }, table(['Person', 'Today', 'Next job', 'Jobs done', 'Sign in', 'Status'], S.team.map((m) => {
+    el('section', { class: 'hq-card' }, table(['Person', 'Today', 'Next job', 'Jobs done', 'Tier', 'Sign in', 'Status'], S.team.map((m) => {
       const nj = nextJob(m), st = memberStatus(m, today), done = S.jobs.filter((j) => j.status === 'done' && (j.crew || []).includes(m.id));
       return el('tr', { class: 'click', onclick: () => memberForm(m) },
         el('td', {}, el('div', { class: 'hq-person' }, el('span', { class: 'hq-av-dot', text: initials(m.name) }), el('div', {}, el('p', { class: 'm', text: m.name }), el('p', { class: 's', text: m.title || '' })))),
         el('td', {}, tag(st, { working: 'Working', off: 'Time off', unavailable: 'Unavailable', prefer: 'Wants work', available: 'Free' }[st])),
         el('td', {}, nj ? el('p', { class: 'm', text: fmtShort.format(parseDay(nj.scheduled_on)) + (nj.start_time ? ' · ' + time12(nj.start_time) : '') }) : el('p', { class: 's', text: 'None scheduled' }), nj ? el('p', { class: 's', text: jobLine(nj) }) : null),
         el('td', {}, el('p', { text: String(done.length) }), el('p', { class: 's', text: money(sum(done, 'price')) })),
+        el('td', {}, el('p', { text: m.tier || '–' })),
         el('td', {}, S.codes.get(m.id) ? tag('ready', 'Has code') : tag('pending', 'No code')),
         el('td', {}, tag(m.active ? 'won' : 'lost', m.active ? 'Active' : 'Inactive')));
     }))),
@@ -1036,32 +1054,391 @@ function viewServices() {
   const done = S.jobs.filter((j) => j.status === 'done');
   const stat = (s) => { const js = done.filter((j) => j.service_id === s.id); return { n: js.length, rev: sum(js, 'price') }; };
   const top = S.services.map((s) => [s, stat(s).rev]).sort((a, b) => b[1] - a[1])[0];
-  const rate = Number(S.settings.hourly_rate) || 40;
-  const priceText = (s) => s.pricing === 'quoted' ? ['Quoted', 'per job'] : s.pricing === 'hourly' ? [money(s.price_from || rate), 'per hour'] : s.pricing === 'minimum' ? [money(s.price_from || S.settings.mowing_minimum), 'minimum per visit'] : [s.price_to ? `${money(s.price_from)}–${money(s.price_to)}` : money(s.price_from), 'flat'];
-  // quote helper
-  const hrs = el('input', { type: 'number', min: '0', step: '0.25', value: '2', 'aria-label': 'Hours', style: 'width:90px;padding:8px 10px;border:1.5px solid var(--hair2);border-radius:var(--cut-s);background:var(--card)' });
-  const crew = el('input', { type: 'number', min: '1', step: '1', value: '2', 'aria-label': 'People', style: 'width:70px;padding:8px 10px;border:1.5px solid var(--hair2);border-radius:var(--cut-s);background:var(--card)' });
-  const bag = el('input', { type: 'checkbox', 'aria-label': 'Bagging' });
-  const out = el('p', { class: 'hq-money', style: 'font-size:40px;color:var(--rust)' });
-  const calc = () => { const t = (Number(hrs.value) || 0) * (Number(crew.value) || 1) * rate + (bag.checked ? Number(S.settings.bagging_fee) || 0 : 0); out.textContent = money(Math.max(t, 0), true); };
-  [hrs, crew, bag].forEach((i) => i.addEventListener('input', calc)); calc();
-  const settingsForm = () => drawer('Rates', form([
-    { name: 'hourly_rate', label: 'Hourly rate, per person', type: 'money', value: S.settings.hourly_rate },
-    { name: 'mowing_minimum', label: 'Mowing minimum', type: 'money', value: S.settings.mowing_minimum, col: 1 },
-    { name: 'bagging_fee', label: 'Bagging fee', type: 'money', value: S.settings.bagging_fee, col: 1 },
-  ], { onSave: async (v) => { v.updated_at = new Date().toISOString(); await write('business_settings', v, 1); toast('Rates saved'); } }), 'Money');
+  const priceText = (s) => s.pricing === 'quoted' ? ['Quoted', 'per job'] : s.pricing === 'hourly' ? [money(s.price_from || S.settings.hourly_rate), 'per hour'] : s.pricing === 'minimum' ? [money(s.price_from || S.settings.mowing_minimum), 'minimum per visit'] : [s.price_to ? `${money(s.price_from)}–${money(s.price_to)}` : money(s.price_from), 'flat'];
   return [
-    head('Money', 'Services & pricing', 'What you offer, how each is priced, and how each is selling.', btn('Edit rates', settingsForm), btn('New service', () => serviceForm(), 'hq-btn-primary', 'plus')),
-    kpis(['Completed jobs', done.length, money(sum(done, 'price'))], ['Top service', top && top[1] ? top[0].name : '–'], ['Average job', money(done.length ? sum(done, 'price') / done.length : null)], ['Hourly rate', money(rate), `Mowing from ${money(S.settings.mowing_minimum)} · bagging +${money(S.settings.bagging_fee)}`]),
+    head('Money', 'Services', 'What you offer on the website and how each is selling. Prices are worked out in Pricing.', btn('Price a job', () => openQuote({}), '', 'calc'), btn('New service', () => serviceForm(), 'hq-btn-primary', 'plus')),
+    kpis(['Completed jobs', done.length, money(sum(done, 'price'))], ['Top service', top && top[1] ? top[0].name : '–'], ['Average job', money(done.length ? sum(done, 'price') / done.length : null)], ['Minimum job', money(S.settings.min_job), `Mowing only ${money(S.settings.mowing_minimum)} · bagging +${money(S.settings.bagging_fee)}`]),
     el('div', { class: 'hq-grid3' }, ...S.services.map((s) => { const st = stat(s), [p, unit] = priceText(s);
       return el('section', { class: 'hq-card hq-svc', style: s.active ? null : 'opacity:.55' }, el('div', { class: 'hq-card-h' }, el('h2', { text: s.name }), el('button', { type: 'button', class: 'hq-link', text: 'Edit', onclick: () => serviceForm(s) })),
         el('p', { class: 'hq-note', text: s.description || '' }), s.notes ? el('p', { class: 'hq-note', style: 'color:var(--moss)', text: s.notes }) : null,
         el('p', { class: 'p' }, p, ' ', el('small', { text: unit })),
-        el('div', { class: 'st' }, el('span', {}, el('b', { text: String(st.n) }), 'jobs'), el('span', {}, el('b', { text: money(st.rev) }), 'revenue'), el('span', {}, el('b', { text: money(st.n ? st.rev / st.n : null) }), 'average'))); }),
-      el('section', { class: 'hq-card hq-svc' }, el('span', { class: 'hq-eyebrow', text: 'Quote helper' }), el('h2', { text: 'Hourly estimate' }),
-        el('p', { class: 'hq-note', text: `Hours on site × people × ${money(rate)} an hour.` }),
-        el('div', { class: 'hq-formbar' }, el('label', { class: 'hq-note' }, 'Hours ', hrs), el('label', { class: 'hq-note' }, 'People ', crew), el('label', { class: 'hq-checks' }, el('span', { style: 'display:inline-flex;gap:6px;align-items:center' }, bag, 'Bagging'))), out)),
+        el('div', { class: 'st' }, el('span', {}, el('b', { text: String(st.n) }), 'jobs'), el('span', {}, el('b', { text: money(st.rev) }), 'revenue'), el('span', {}, el('b', { text: money(st.n ? st.rev / st.n : null) }), 'average'))); })),
   ];
+}
+
+// ================= Pricing: the Sheet's quote, crew pay, monthly split and rates =================
+const catOf = (name) => S.cats.find((c) => c.name === name) || { labor_rate: 0, crew_pct: 0, kind: 'work' };
+const quoteFor = (kind, id) => S.quotes.find((q) => (kind === 'job' ? q.job_id : q.request_id) === id);
+const fmtN = (n, d = 2) => (n == null || !isFinite(n) ? '–' : Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pctTxt = (f) => (f == null ? '–' : Math.round(Number(f) * 1000) / 10 + '%');
+// a line as priced now: the rate row plus its category's labor rate and crew %
+function liveLine(r) { const c = catOf(r.category); return { rate_id: r.id, name: r.name, category: r.category, kind: c.kind, unit: r.unit, mh: Number(r.mh_per_unit), cost: Number(r.material_cost), markup: Number(r.markup), disposal: Number(r.disposal), labor_rate: Number(c.labor_rate), crew_pct: Number(c.crew_pct) }; }
+const pricingSettings = () => ({ min_job: Number(S.settings.min_job), mowing_minimum: Number(S.settings.mowing_minimum), bagging_fee: Number(S.settings.bagging_fee), round_to: Number(S.settings.round_to) });
+
+function blankDraft(extra = {}) {
+  return { id: null, request_id: null, job_id: null, customer_id: null, title: '', crew: Number(S.settings.default_crew) || 2, bagging: false, override: '', qty: {}, snap: null, ...extra };
+}
+function draftFromQuote(q) {
+  const snap = {}, qty = {};
+  for (const l of q.lines || []) { snap[l.rate_id || l.name] = l; qty[l.rate_id || l.name] = l.qty; }
+  return { id: q.id, request_id: q.request_id, job_id: q.job_id, customer_id: q.customer_id, title: q.title || '', crew: q.crew_size, bagging: q.bagging, override: q.override_price ?? '', qty, snap, settings: q.settings };
+}
+function openQuote({ request_id, job_id, id }) {
+  const existing = id ? byId(S.quotes, id) : request_id ? quoteFor('request', request_id) : job_id ? quoteFor('job', job_id) : null;
+  if (existing) S.draft = draftFromQuote(existing);
+  else {
+    const r = request_id && byId(S.requests, request_id), j = job_id && byId(S.jobs, job_id);
+    S.draft = blankDraft({ request_id: request_id || null, job_id: job_id || null, customer_id: (r && r.customer_id) || (j && j.customer_id) || null, title: r ? `${r.service || 'Quote'} for ${r.name}` : j ? j.title : '' });
+  }
+  if (location.hash === '#/pricing?tab=quote') render(); else location.hash = '#/pricing?tab=quote';
+}
+// rows the quote shows: every current rate, plus any line of a saved quote whose rate is gone
+function draftRows(d) {
+  const rows = S.rates.filter((r) => r.active || (d.qty[r.id] != null && d.qty[r.id] !== '')).map((r) => ({ key: r.id, line: d.snap && d.snap[r.id] ? { ...d.snap[r.id] } : liveLine(r) }));
+  if (d.snap) for (const [k, l] of Object.entries(d.snap)) if (!rows.some((x) => x.key === k)) rows.push({ key: k, line: { ...l } });
+  return rows;
+}
+function computeDraft(d) {
+  const rows = draftRows(d);
+  const lines = rows.map(({ key, line }) => ({ ...line, key, qty: d.qty[key] }));
+  const st = d.snap && d.settings ? d.settings : pricingSettings();
+  return { rows, st, res: priceQuote(lines, st, { crew: d.crew, bagging: d.bagging, override: d.override }) };
+}
+
+function viewPricing(q) {
+  const tab = q.get('tab') || 'quote';
+  const tabs = [['quote', 'Quote'], ['saved', 'Saved quotes'], ['crew', 'Crew pay'], ['month', 'Monthly split'], ['rates', 'Rates & settings']];
+  const nav = el('div', { class: 'hq-pr-tabs', role: 'tablist' }, ...tabs.map(([k, l]) => el('a', { href: '#/pricing?tab=' + k, role: 'tab', 'aria-selected': String(k === tab), class: 'hq-chip', text: l })));
+  const body = tab === 'saved' ? viewSavedQuotes() : tab === 'crew' ? viewCrewPay(q) : tab === 'month' ? viewMonthly() : tab === 'rates' ? viewRates() : viewQuote();
+  return [head('Money', 'Pricing', 'Same math as the pricing Sheet: man-hours × labor rate, materials with markup, dump fees at cost.'), nav, ...[].concat(body)];
+}
+
+// ---------- quote ----------
+function viewQuote() {
+  if (!S.draft) S.draft = blankDraft();
+  const d = S.draft;
+  const { rows } = computeDraft(d);
+  const filter = { q: '' };
+  const lineOut = new Map();
+  // left: services to quantify, grouped by category
+  const list = el('div', { class: 'hq-pr-list' });
+  const groups = [];
+  for (const c of S.cats.concat(rows.some((r) => !S.cats.find((c2) => c2.name === r.line.category)) ? [{ name: 'Other' }] : [])) {
+    const rs = rows.filter((r) => (S.cats.find((c2) => c2.name === r.line.category) ? r.line.category : 'Other') === c.name);
+    if (!rs.length) continue;
+    const sec = el('section', { class: 'hq-pr-grp' }, el('h3', {}, c.name, c.labor_rate != null ? el('span', { text: `${money(c.labor_rate)}/man-hr · crew ${pctTxt(c.crew_pct)}` }) : null));
+    for (const r of rs) {
+      const input = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: 'any', placeholder: '0', 'aria-label': `${r.line.name}, ${r.line.unit}` });
+      input.value = d.qty[r.key] ?? '';
+      const out = el('span', { class: 'hq-pr-lp' });
+      lineOut.set(r.key, out);
+      input.addEventListener('input', () => { const v = input.value.trim(); if (v === '') delete d.qty[r.key]; else d.qty[r.key] = v; update(); });
+      const row = el('label', { class: 'hq-pr-row', 'data-name': r.line.name.toLowerCase() + ' ' + r.line.unit.toLowerCase() },
+        el('span', { class: 'n' }, el('b', { text: r.line.name }), el('small', { text: r.line.unit })), out, input);
+      sec.append(row);
+    }
+    groups.push(sec); list.append(sec);
+  }
+  const find = searchBox('', 'Find a service', (v) => { filter.q = v.toLowerCase(); list.querySelectorAll('.hq-pr-row').forEach((rw) => { rw.hidden = !!filter.q && !rw.dataset.name.includes(filter.q); }); groups.forEach((g) => { g.hidden = ![...g.querySelectorAll('.hq-pr-row')].some((rw) => !rw.hidden); }); });
+
+  // right: the answer
+  const priceBig = el('p', { class: 'hq-pr-price' });
+  const priceNote = el('p', { class: 'hq-note' });
+  const crew = el('input', { type: 'number', min: '1', max: '20', step: '1', value: d.crew, 'aria-label': 'Crew size' });
+  crew.addEventListener('input', () => { d.crew = Math.max(1, Math.min(20, parseInt(crew.value, 10) || 1)); update(); });
+  const bag = el('input', { type: 'checkbox', checked: d.bagging });
+  bag.addEventListener('change', () => { d.bagging = bag.checked; update(); });
+  const over = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', placeholder: 'Calculated', value: d.override, 'aria-label': 'Your price' });
+  over.addEventListener('input', () => { d.override = over.value.trim(); update(); });
+  const dl = el('dl', { class: 'hq-pr-dl' });
+  const linesBox = el('ul', { class: 'hq-pr-lines' });
+  const title = el('input', { type: 'text', maxlength: '160', placeholder: 'e.g. Front beds, mulch and edging', value: d.title, 'aria-label': 'Quote name' });
+  title.addEventListener('input', () => { d.title = title.value; });
+  const attach = el('select', { 'aria-label': 'Attach to' },
+    el('option', { value: '', text: 'Not attached yet' }),
+    el('optgroup', { label: 'Requests' }, ...S.requests.filter((r) => r.status !== 'lost' || r.id === d.request_id).slice(0, 300).map((r) => el('option', { value: 'r:' + r.id, text: `${r.name} · ${r.service || 'Request'}`, selected: d.request_id === r.id }))),
+    el('optgroup', { label: 'Jobs' }, ...S.jobs.filter((j) => j.status !== 'cancelled' || j.id === d.job_id).slice().reverse().slice(0, 300).map((j) => el('option', { value: 'j:' + j.id, text: `${jobLine(j)}${j.scheduled_on ? ' · ' + fmtShort.format(parseDay(j.scheduled_on)) : ''}`, selected: d.job_id === j.id }))));
+  attach.addEventListener('change', () => {
+    const [k, id] = attach.value.split(':');
+    d.request_id = k === 'r' ? id : null; d.job_id = k === 'j' ? id : null;
+    const r = d.request_id && byId(S.requests, d.request_id), j = d.job_id && byId(S.jobs, d.job_id);
+    d.customer_id = (r && r.customer_id) || (j && j.customer_id) || d.customer_id;
+    if (!d.title) { d.title = r ? `${r.service || 'Quote'} for ${r.name}` : j ? j.title : ''; title.value = d.title; }
+  });
+  const saveBtn = btn(d.id ? 'Save changes' : 'Save quote', () => saveQuote(), 'hq-btn-primary');
+  const err = el('span', { class: 'hq-err', 'aria-live': 'polite' });
+  const frozen = d.snap ? el('p', { class: 'hq-note hq-pr-frozen' }, 'Priced with the rates saved on ', fmtShort.format(new Date((byId(S.quotes, d.id) || {}).updated_at || Date.now())), '. ',
+    el('button', { type: 'button', class: 'hq-link', text: 'Use current rates', onclick: () => { d.snap = null; d.settings = null; render(); toast('Repriced with current rates'); } })) : null;
+
+  const row = (label, value, cls) => [el('dt', { text: label, class: cls || null }), el('dd', { text: value, class: cls || null })];
+  const miniPrice = el('b'), miniSub = el('span');
+  const mini = el('button', { type: 'button', class: 'hq-pr-mini', 'aria-label': 'Show the quote total', onclick: () => summary.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }) }, el('span', { class: 'l', text: 'Quote' }), miniPrice, miniSub);
+  function update() {
+    const { res } = computeDraft(d);
+    miniPrice.textContent = res.hasLines || res.override != null ? money(res.price, true) : '$0';
+    miniSub.textContent = res.hasLines ? `${fmtN(res.manHours)} man-hrs · crew ${money(res.pool, true)}` : 'Type a quantity';
+    for (const l of res.lines) { const o = lineOut.get(l.key); if (o) o.textContent = l.qty ? money(l.price, true) : ''; }
+    for (const [k, o] of lineOut) if (!res.lines.some((l) => l.key === k && l.qty)) o.textContent = '';
+    priceBig.textContent = res.hasLines || res.override != null ? money(res.price, true) : '$0';
+    priceNote.textContent = !res.hasLines && res.override == null ? 'Type a quantity to start.'
+      : res.override != null ? `Your price. Calculated: ${money(res.calculated + (d.bagging ? Number(S.settings.bagging_fee) : 0), true)}.`
+      : res.minimumApplied ? `Minimum ${money(res.minimum)} applied${res.mowingOnly ? ' (mowing only)' : ''}. Lines add up to ${money(res.totals.sum, true)}.${res.bagging ? ` Bagging +${money(res.bagging)}.` : ''}`
+      : `Lines add up to ${money(res.totals.sum, true)}, rounded up to the next ${money(S.settings.round_to)}.${res.bagging ? ` Bagging +${money(res.bagging)}.` : ''}`;
+    dl.replaceChildren(
+      ...row('Labor', money(res.totals.labor, true)), ...row('Materials (with markup)', money(res.totals.matBilled, true)), ...row('Dump fees', money(res.totals.disposal, true)),
+      ...(res.bagging ? row('Bagging', money(res.bagging, true)) : []),
+      ...row('Man-hours', fmtN(res.manHours)), ...row('Time on site', fmtN(res.onSite) + ' h with ' + d.crew),
+      ...row('Crew pay pool', money(res.pool, true), 'em'), ...row('Crew pay per man-hour', money(res.poolPerMh, true)),
+      ...row('Materials & dump cost', money(res.materials, true)), ...row('Company keeps', money(res.keeps, true), 'em'));
+    const used = res.lines.filter((l) => l.qty);
+    linesBox.replaceChildren(...used.map((l) => el('li', {}, el('span', {}, l.name, el('small', { text: ` ${fmtN(l.qty, l.qty % 1 ? 2 : 0)} ${l.unit.replace(/^per /, '× ')}` })), el('b', { text: money(l.price, true) }))));
+    saveBtn.disabled = !(res.hasLines || res.override != null);
+  }
+  async function saveQuote() {
+    const { res, st } = computeDraft(d);
+    const lines = res.lines.filter((l) => l.qty !== '' && l.qty != null).map((l) => ({ rate_id: l.rate_id || null, name: l.name, category: l.category, kind: l.kind, unit: l.unit, mh: l.mh, cost: l.cost, markup: l.markup, disposal: l.disposal, labor_rate: l.labor_rate, crew_pct: l.crew_pct, qty: Number(l.qty) }));
+    const row = { request_id: d.request_id, job_id: d.job_id, customer_id: d.customer_id, title: d.title.trim() || null, crew_size: d.crew, bagging: d.bagging, override_price: res.override, lines, settings: st,
+      price: Math.round(res.price * 100) / 100, crew_pool: Math.round(res.pool * 100) / 100, materials_cost: Math.round(res.materials * 100) / 100, man_hours: Math.round(res.manHours * 100) / 100, updated_at: new Date().toISOString() };
+    if (!d.id) row.created_by = S.me && S.me.id;
+    saveBtn.disabled = true; err.textContent = '';
+    try {
+      const saved = await write('quotes', row, d.id);
+      if (d.request_id) { const r = byId(S.requests, d.request_id); await write('quote_requests', { quote_amount: row.price, status: r && ['new', 'contacted'].includes(r.status) ? 'quoted' : r && r.status, updated_at: new Date().toISOString() }, d.request_id); }
+      if (d.job_id) await write('jobs', { price: row.price, quote_id: saved.id, crew_pool: row.crew_pool, materials_cost: row.materials_cost }, d.job_id);
+      S.draft = draftFromQuote(saved);
+      toast(d.request_id ? 'Quote saved to the request' : d.job_id ? 'Quote saved to the job' : 'Quote saved');
+      render();
+    } catch (e) { err.textContent = e.message || 'That did not save.'; saveBtn.disabled = false; }
+  }
+  const summary = el('aside', { class: 'hq-card hq-pr-sum' },
+    el('div', { class: 'hq-pr-top' }, el('p', { class: 'hq-eyebrow', text: d.id ? 'Saved quote' : 'New quote' }), btn('Start over', () => { S.draft = blankDraft(); render(); }, 'hq-btn-quiet hq-btn-sm')),
+    priceBig, priceNote, frozen,
+    el('div', { class: 'hq-pr-opts' },
+      el('label', {}, el('span', { text: 'Crew' }), crew),
+      el('label', {}, el('span', { text: 'Your price' }), over),
+      el('label', { class: 'chk' }, bag, el('span', { text: `Bagging +${money(S.settings.bagging_fee)}` }))),
+    dl, linesBox,
+    el('div', { class: 'hq-field' }, el('label', { text: 'Quote name' }), title),
+    el('div', { class: 'hq-field' }, el('label', { text: 'Attach to' }), attach),
+    el('div', { class: 'hq-formbar' }, saveBtn, d.job_id ? btn('Crew pay', () => { location.hash = '#/pricing?tab=crew&job=' + d.job_id; }) : null, err));
+  update();
+  // the phone price bar steps aside once the full summary is on screen
+  if ('IntersectionObserver' in window) { const io = new IntersectionObserver((es) => es.forEach((e) => mini.classList.toggle('off', e.isIntersecting)), { threshold: 0.05 }); io.observe(summary); }
+  return el('div', { class: 'hq-pr-grid' }, el('section', { class: 'hq-card hq-pr-left' }, find, list), summary, mini);
+}
+
+function viewSavedQuotes() {
+  const rows = S.quotes.map((q) => {
+    const r = q.request_id && byId(S.requests, q.request_id), j = q.job_id && byId(S.jobs, q.job_id);
+    return el('tr', { class: 'click', onclick: () => openQuote({ id: q.id }) },
+      el('td', {}, el('p', { class: 'm', text: q.title || 'Untitled quote' }), el('p', { class: 's', text: (q.lines || []).length + ' lines · ' + fmtN(q.man_hours) + ' man-hours' })),
+      el('td', {}, el('p', { text: r ? 'Request: ' + r.name : j ? 'Job: ' + jobLine(j) : 'Not attached' })),
+      el('td', {}, el('p', { text: fmtShort.format(new Date(q.updated_at)) }), el('p', { class: 's', text: (member(q.created_by) || {}).name || '' })),
+      el('td', { class: 'num' }, el('p', { class: 'hq-money', text: money(q.price, true) }), el('p', { class: 's', text: 'Crew ' + money(q.crew_pool, true) })));
+  });
+  return el('section', { class: 'hq-card' }, el('div', { class: 'hq-card-h' }, el('h2', { text: 'Saved quotes' }), btn('New quote', () => { S.draft = blankDraft(); location.hash = '#/pricing?tab=quote'; }, 'hq-btn-primary', 'plus')),
+    table(['Quote', 'For', 'Saved', 'Price'], rows, 'No saved quotes yet. Price a job on the Quote tab and save it.'));
+}
+
+// ---------- crew pay ----------
+function viewCrewPay(q) {
+  const jobs = S.jobs.filter((j) => j.status !== 'cancelled').slice().sort((a, b) => (b.scheduled_on || '').localeCompare(a.scheduled_on || ''));
+  const jobId = q.get('job') || (jobs.find((j) => j.crew_pool != null) || {}).id || '';
+  const job = jobId && byId(S.jobs, jobId);
+  const tierW = (name) => Number((S.tiers.find((t) => t.name === name) || {}).weight) || null;
+  const st = { pool: job && job.crew_pool != null ? Number(job.crew_pool) : '', rows: [] };
+  if (job && (job.crew_split || []).length) st.rows = job.crew_split.map((p) => ({ member_id: p.member_id, tier: p.tier, hours: p.hours }));
+  else if (job && (job.crew || []).length) st.rows = job.crew.map((id) => ({ member_id: id, tier: (member(id) || {}).tier || (S.tiers[0] || {}).name, hours: '' }));
+  else st.rows = [{ member_id: '', tier: (S.tiers[0] || {}).name, hours: '' }];
+
+  const pick = el('select', { 'aria-label': 'Job' }, el('option', { value: '', text: 'No job: type a pool' }), ...jobs.slice(0, 400).map((j) => el('option', { value: j.id, selected: j.id === jobId, text: `${jobLine(j)}${j.scheduled_on ? ' · ' + fmtShort.format(parseDay(j.scheduled_on)) : ''}${j.crew_pool != null ? ' · pool ' + money(j.crew_pool, true) : ''}` })));
+  pick.addEventListener('change', () => { location.hash = '#/pricing?tab=crew' + (pick.value ? '&job=' + pick.value : '&job='); });
+  const pool = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', value: st.pool, 'aria-label': 'Crew pay pool' });
+  pool.addEventListener('input', () => { st.pool = pool.value; update(); });
+  const tbody = el('tbody');
+  const totals = el('p', { class: 'hq-note' });
+  function rowEl(p) {
+    const who = el('select', { 'aria-label': 'Crew member' }, el('option', { value: '', text: 'Choose' }), ...S.team.map((m) => el('option', { value: m.id, text: m.name, selected: m.id === p.member_id })));
+    const tier = el('select', { 'aria-label': 'Tier' }, ...S.tiers.map((t) => el('option', { value: t.name, text: `${t.name} (${Number(t.weight).toFixed(2)})`, selected: t.name === p.tier })));
+    const hrs = el('input', { type: 'number', min: '0', step: '0.25', inputmode: 'decimal', value: p.hours ?? '', placeholder: '0', 'aria-label': 'Hours on job' });
+    who.addEventListener('change', () => { p.member_id = who.value; const m = member(who.value); if (m && m.tier) { p.tier = m.tier; tier.value = m.tier; } update(); });
+    tier.addEventListener('change', () => { p.tier = tier.value; update(); });
+    hrs.addEventListener('input', () => { p.hours = hrs.value; update(); });
+    const outs = { pay: el('td', { class: 'num hq-money' }), hr: el('td', { class: 'num' }), share: el('td', { class: 'num' }), chk: el('td') };
+    const rm = el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Remove', onclick: () => { st.rows.splice(st.rows.indexOf(p), 1); tr.remove(); update(); } }, icon('close'));
+    [['pay', 'Pay'], ['hr', 'Per hour'], ['share', 'Share']].forEach(([k, l]) => outs[k].setAttribute('data-label', l));
+    const tr = el('tr', {}, el('td', { class: 'who' }, who), el('td', { 'data-label': 'Tier' }, tier), el('td', { 'data-label': 'Hours' }, hrs), outs.pay, outs.hr, outs.share, outs.chk, el('td', { class: 'rm' }, rm));
+    outs.chk.className = 'chk';
+    p._o = outs;
+    return tr;
+  }
+  st.rows.forEach((p) => tbody.append(rowEl(p)));
+  function update() {
+    const res = splitPool(Number(st.pool) || 0, st.rows.map((p) => ({ weight: tierW(p.tier), hours: p.hours })), S.settings.min_wage);
+    let hours = 0;
+    res.forEach((r, i) => {
+      const o = st.rows[i]._o; if (!o) return;
+      o.pay.textContent = r.pay == null ? '' : money(r.pay, true);
+      o.hr.textContent = r.perHour == null ? '' : money(r.perHour, true);
+      o.share.textContent = r.share == null ? '' : pctTxt(r.share);
+      o.chk.replaceChildren(r.pay == null ? '' : r.belowMin ? tag('lost', 'Below minimum: top up') : tag('won', 'OK'));
+      hours += Number(st.rows[i].hours) || 0;
+    });
+    totals.textContent = `${fmtN(hours)} hours worked · ${money(hours ? (Number(st.pool) || 0) / hours : 0, true)} average an hour · minimum wage check at ${money(S.settings.min_wage, true)}/hr`;
+    return res;
+  }
+  const err = el('span', { class: 'hq-err', 'aria-live': 'polite' });
+  const save = btn('Save to job', async () => {
+    const res = update();
+    const split = st.rows.map((p, i) => ({ member_id: p.member_id || null, name: (member(p.member_id) || {}).name || null, tier: p.tier, weight: tierW(p.tier), hours: Number(p.hours) || 0, pay: Math.round((res[i].pay || 0) * 100) / 100 })).filter((p) => p.member_id && p.hours > 0);
+    try { await write('jobs', { crew_pool: st.pool === '' ? null : Number(st.pool), crew_split: split, crew: [...new Set([...(job.crew || []), ...split.map((p) => p.member_id)])] }, job.id); toast('Crew pay saved to the job'); } catch (e) { err.textContent = e.message; }
+  }, 'hq-btn-primary');
+  save.disabled = !job;
+  const quote = job && job.quote_id && byId(S.quotes, job.quote_id);
+  const out = [
+    el('section', { class: 'hq-card' },
+      el('div', { class: 'hq-pr-opts wide' }, el('label', {}, el('span', { text: 'Job' }), pick), el('label', {}, el('span', { text: 'Crew pay pool' }), pool)),
+      el('p', { class: 'hq-note', style: 'margin-top:10px', text: quote ? `Pool from the saved quote (${money(quote.price, true)} job). Change it here if the job changed.` : job ? 'This job has no saved quote, so type the pool, or price it first.' : 'Pick a job, or type a pool to try a split.' }),
+      el('div', { class: 'hq-tablewrap' }, el('table', { class: 'hq-table hq-pr-crew' }, el('thead', {}, el('tr', {}, ...['Crew member', 'Tier', 'Hours', 'Pay', 'Per hour', 'Share', 'Check', ''].map((h, i) => el('th', { class: i >= 3 && i <= 5 ? 'num' : null, text: h })))), tbody)),
+      el('div', { class: 'hq-formbar' }, btn('Add person', () => { const p = { member_id: '', tier: (S.tiers[0] || {}).name, hours: '' }; st.rows.push(p); tbody.append(rowEl(p)); update(); }, '', 'plus'), save, err),
+      totals,
+      el('p', { class: 'hq-note', text: 'Pay = pool × (tier weight × hours) ÷ everyone’s (tier weight × hours). Each person’s weekly pay ÷ all hours worked must reach minimum wage, or top it up.' })),
+  ];
+  update();
+  return out;
+}
+
+// ---------- monthly split ----------
+function viewMonthly() {
+  const now = new Date();
+  const m = S.ui.splitMonth || new Date(now.getFullYear(), now.getMonth(), 1);
+  const m0 = iso(m), m1 = iso(new Date(m.getFullYear(), m.getMonth() + 1, 1));
+  const jobs = doneIn(m0, m1);
+  const oh = overhead(S.ohItems, S.ohEquip, S.settings.billable_hours);
+  const auto = { revenue: sum(jobs, 'price'), crewPay: sum(jobs, 'crew_pool'), materials: sum(jobs, 'materials_cost'), overhead: oh.total };
+  const missing = jobs.filter((j) => j.crew_pool == null || j.materials_cost == null);
+  S.ui.splitAdj = S.ui.splitAdj && S.ui.splitAdj.m === m0 ? S.ui.splitAdj : { m: m0 };
+  const adj = S.ui.splitAdj;
+  const founders = S.team.filter((t) => Number(t.profit_share) > 0);
+  const out = el('div');
+  const field = (key, label, note) => {
+    const i = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', value: adj[key] ?? (Math.round(auto[key] * 100) / 100), 'aria-label': label });
+    i.addEventListener('input', () => { adj[key] = i.value === '' ? null : i.value; calc(); });
+    return el('label', { class: 'hq-pr-mrow' }, el('span', {}, label, note ? el('small', { text: note }) : null), i);
+  };
+  const res = el('dl', { class: 'hq-pr-dl big' });
+  const fout = el('ul', { class: 'hq-pr-lines' });
+  const val = (k) => (adj[k] != null && adj[k] !== '' ? Number(adj[k]) : auto[k]);
+  function calc() {
+    const r = monthlySplit({ revenue: val('revenue'), crewPay: val('crewPay'), materials: val('materials'), overhead: val('overhead'), keptPct: S.settings.kept_pct, founders: founders.map((f) => ({ name: f.name, share: f.profit_share })) });
+    res.replaceChildren(el('dt', { text: 'Profit' }), el('dd', { class: 'em', text: money(r.profit, true) }), el('dt', { text: `Kept in the business (${pctTxt(S.settings.kept_pct)})` }), el('dd', { text: money(r.kept, true) }), el('dt', { text: 'Available to founders' }), el('dd', { class: 'em', text: money(r.available, true) }));
+    fout.replaceChildren(...r.founders.map((f) => el('li', {}, el('span', {}, f.name, el('small', { text: ' ' + pctTxt(f.share) })), el('b', { text: money(f.payout, true) }))));
+    if (!r.founders.length) fout.append(el('li', {}, el('span', { text: 'Set each founder’s share on the Team page.' })));
+  }
+  const go = (n) => { S.ui.splitMonth = new Date(m.getFullYear(), m.getMonth() + n, 1); render(); };
+  out.append(
+    el('div', { class: 'hq-weeknav' }, el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Previous month', onclick: () => go(-1) }, icon('left')), el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Next month', onclick: () => go(1) }, icon('right')), el('b', { text: fmtMonthYear.format(m) })),
+    el('div', { class: 'hq-grid2' },
+      el('section', { class: 'hq-card' }, el('div', { class: 'hq-card-h' }, el('h2', { text: 'This month' }), btn('Reset to Team HQ figures', () => { S.ui.splitAdj = { m: m0 }; render(); }, 'hq-btn-quiet hq-btn-sm')),
+        field('revenue', 'Revenue', `${jobs.length} finished jobs`), field('crewPay', 'Crew pay', 'Saved crew pools'), field('materials', 'Materials & dump fees', 'From saved quotes'), field('overhead', 'Monthly overhead', 'From Rates & settings'),
+        missing.length ? el('p', { class: 'hq-note hq-pr-warn', text: `${missing.length} finished job${missing.length > 1 ? 's have' : ' has'} no saved quote, so ${missing.length > 1 ? 'their' : 'its'} crew pay and materials are not counted. Price ${missing.length > 1 ? 'them' : 'it'}, or type the totals above.` }) : null),
+      el('section', { class: 'hq-card' }, el('h2', { text: 'Split' }), res, el('h3', { class: 'hq-pr-h3', text: 'Founder payouts' }), fout)));
+  calc();
+  return out;
+}
+
+// ---------- rates & settings ----------
+function cell(value, { type = 'number', step = 'any', pctField = false, width, onSave, label }) {
+  const i = el('input', { type, step: type === 'number' ? step : null, min: type === 'number' ? '0' : null, inputmode: type === 'number' ? 'decimal' : null, 'aria-label': label, style: width ? `width:${width}` : null, class: 'hq-pr-cell' });
+  i.value = value == null ? '' : pctField ? Math.round(Number(value) * 100000) / 1000 : value;
+  let last = i.value;
+  i.addEventListener('change', async () => {
+    if (i.value === last) return;
+    let v = type === 'number' ? (i.value === '' ? null : Number(i.value)) : i.value.trim();
+    if (type === 'number' && (v == null || !isFinite(v) || v < 0)) { i.value = last; toast('Use a number of 0 or more'); return; }
+    if (pctField) v = v / 100;
+    i.classList.add('saving');
+    try { await onSave(v); last = i.value; i.classList.remove('saving'); i.classList.add('saved'); setTimeout(() => i.classList.remove('saved'), 900); }
+    catch (e) { i.classList.remove('saving'); i.value = last; toast('Not saved: ' + e.message); }
+  });
+  return i;
+}
+function viewRates() {
+  const oh = overhead(S.ohItems, S.ohEquip, S.settings.billable_hours);
+  const setS = (k) => async (v) => { await write('business_settings', { [k]: v, updated_at: new Date().toISOString() }, 1); render(); };
+  const sRow = (label, k, opts = {}) => el('label', { class: 'hq-pr-mrow' }, el('span', { text: label }), cell(S.settings[k], { ...opts, label, onSave: setS(k) }));
+  const settings = el('section', { class: 'hq-card' }, el('h2', { text: 'Settings' }),
+    sRow('Minimum job price ($)', 'min_job'), sRow('Mowing-only minimum ($)', 'mowing_minimum'), sRow('Bagging fee, added on top ($)', 'bagging_fee'),
+    sRow('Round quotes up to the nearest ($)', 'round_to'), sRow('Default crew size', 'default_crew', { step: '1' }), sRow('Minimum wage check ($/hr)', 'min_wage'),
+    sRow('Billable man-hours per month', 'billable_hours'), sRow('Kept in the business (%)', 'kept_pct', { pctField: true }),
+    el('p', { class: 'hq-note', text: `Overhead per man-hour: ${money(oh.perMh, true)} (${money(oh.total, true)} a month ÷ ${fmtN(S.settings.billable_hours, 0)} hours).` }));
+
+  const cats = el('section', { class: 'hq-card' }, el('h2', { text: 'Labor rates and crew % by category' }),
+    el('div', { class: 'hq-tablewrap' }, el('table', { class: 'hq-table' }, el('thead', {}, el('tr', {}, ...['Category', 'Labor rate ($/man-hr)', 'Crew labor %', 'Crew pay ($/man-hr)', 'Company keeps ($/man-hr, after overhead)'].map((h, i) => el('th', { class: i ? 'num' : null, text: h })))),
+      el('tbody', {}, ...S.cats.map((c) => el('tr', {}, el('td', {}, el('p', { class: 'm', text: c.name }), el('p', { class: 's', text: { trip: 'Trips & fees: go with any job', mowing: 'Mowing: mowing-only jobs use the mowing minimum', work: '' }[c.kind] })),
+        el('td', { class: 'num' }, cell(c.labor_rate, { label: c.name + ' labor rate', width: '90px', onSave: async (v) => { await write('pricing_categories', { labor_rate: v }, c.name, 'name'); render(); } })),
+        el('td', { class: 'num' }, cell(c.crew_pct, { label: c.name + ' crew %', pctField: true, width: '80px', onSave: async (v) => { if (v > 1) throw new Error('100% at most'); await write('pricing_categories', { crew_pct: v }, c.name, 'name'); render(); } })),
+        el('td', { class: 'num', text: money(c.labor_rate * c.crew_pct, true) }),
+        el('td', { class: 'num', text: money(c.labor_rate - c.labor_rate * c.crew_pct - oh.perMh, true) })))))));
+
+  const rateRows = [];
+  for (const c of S.cats) {
+    const rs = S.rates.filter((r) => r.category === c.name);
+    if (!rs.length) continue;
+    rateRows.push(el('tr', { class: 'grp' }, el('td', { colspan: '7', text: c.name })));
+    for (const r of rs) {
+      const up = (k) => async (v) => { await write('pricing_rates', { [k]: v }, r.id); };
+      rateRows.push(el('tr', { style: r.active ? null : 'opacity:.5' },
+        el('td', {}, el('button', { type: 'button', class: 'hq-link', text: r.name, onclick: () => rateForm(r) }), el('p', { class: 's', text: r.unit })),
+        el('td', { class: 'num' }, cell(r.mh_per_unit, { label: r.name + ' man-hours per unit', width: '78px', onSave: up('mh_per_unit') })),
+        el('td', {}, el('p', { class: 's', text: r.material || '–' })),
+        el('td', { class: 'num' }, cell(r.material_cost, { label: r.name + ' material cost', width: '78px', onSave: up('material_cost') })),
+        el('td', { class: 'num' }, cell(r.markup, { label: r.name + ' markup %', pctField: true, width: '64px', onSave: up('markup') })),
+        el('td', { class: 'num' }, cell(r.disposal, { label: r.name + ' disposal per unit', width: '70px', onSave: up('disposal') })),
+        el('td', {}, el('p', { class: 's hq-pr-src', text: r.notes || '' }))));
+    }
+  }
+  const rates = el('section', { class: 'hq-card' }, el('div', { class: 'hq-card-h' }, el('div', {}, el('h2', { text: 'Job speeds and material costs' }), el('p', { class: 'hq-note', text: 'A man-hour is one person working one hour. Rows marked ESTIMATE have no published source: replace them with your own times.' })), btn('Add service', () => rateForm({}), '', 'plus')),
+    el('div', { class: 'hq-tablewrap' }, el('table', { class: 'hq-table hq-pr-rates' }, el('thead', {}, el('tr', {}, ...['Service', 'Man-hrs per unit', 'Material', 'Cost per unit ($)', 'Markup %', 'Dump per unit ($)', 'Source / notes'].map((h, i) => el('th', { class: [1, 3, 4, 5].includes(i) ? 'num' : null, text: h })))), el('tbody', {}, ...rateRows))));
+
+  const tiers = el('section', { class: 'hq-card' }, el('h2', { text: 'Crew tiers' }),
+    el('ul', { class: 'hq-rows' }, ...S.tiers.map((t) => el('li', { class: 'hq-row' }, el('div', { class: 't' }, el('p', { class: 'm', text: t.name }), el('p', { class: 's', text: t.description || '' })),
+      el('label', { class: 'hq-note' }, 'Weight ', cell(t.weight, { label: t.name + ' weight', width: '70px', onSave: async (v) => { if (!(v > 0)) throw new Error('above 0'); await write('crew_tiers', { weight: v }, t.name, 'name'); } }))))));
+
+  const ohItems = el('section', { class: 'hq-card' }, el('div', { class: 'hq-card-h' }, el('h2', { text: 'Monthly overhead' }), btn('Add', async () => { const n = prompt('What is the cost? (e.g. Liability insurance)'); if (!n) return; try { await write('overhead_items', { name: n.trim().slice(0, 80), monthly_cost: 0, sort: S.ohItems.length }); render(); } catch (e) { toast(e.message); } }, 'hq-btn-sm', 'plus')),
+    el('ul', { class: 'hq-rows' }, ...S.ohItems.map((o) => el('li', { class: 'hq-row' }, el('div', { class: 't' }, el('p', { class: 'm', text: o.name }), o.notes ? el('p', { class: 's', text: o.notes }) : null),
+      cell(o.monthly_cost, { label: o.name + ' monthly cost', width: '90px', onSave: async (v) => { await write('overhead_items', { monthly_cost: v }, o.id); render(); } }),
+      el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Remove ' + o.name, onclick: async () => { if (!confirm('Remove ' + o.name + '?')) return; try { await remove('overhead_items', o.id); render(); } catch (e) { toast(e.message); } } }, icon('close')))),
+      el('li', { class: 'hq-row' }, el('div', { class: 't' }, el('p', { class: 'm', text: 'Equipment replacement fund' }), el('p', { class: 's', text: 'From the equipment list' })), el('b', { class: 'hq-money', text: money(oh.equip, true) })),
+      el('li', { class: 'hq-row tot' }, el('div', { class: 't' }, el('p', { class: 'm', text: 'Total monthly overhead' })), el('b', { class: 'hq-money', text: money(oh.total, true) }))));
+
+  const equip = el('section', { class: 'hq-card' }, el('div', { class: 'hq-card-h' }, el('h2', { text: 'Equipment set-aside' }), btn('Add', async () => { const n = prompt('What equipment? (e.g. EGO hedge trimmer)'); if (!n) return; try { await write('overhead_equipment', { name: n.trim().slice(0, 80), cost: 0, life_months: 36, sort: S.ohEquip.length }); render(); } catch (e) { toast(e.message); } }, 'hq-btn-sm', 'plus')),
+    el('div', { class: 'hq-tablewrap' }, el('table', { class: 'hq-table' }, el('thead', {}, el('tr', {}, ...['Item', 'Cost ($)', 'Life (months)', 'Monthly ($)', ''].map((h, i) => el('th', { class: i && i < 4 ? 'num' : null, text: h })))),
+      el('tbody', {}, ...S.ohEquip.map((e) => el('tr', {}, el('td', { text: e.name }),
+        el('td', { class: 'num' }, cell(e.cost, { label: e.name + ' cost', width: '90px', onSave: async (v) => { await write('overhead_equipment', { cost: v }, e.id); render(); } })),
+        el('td', { class: 'num' }, cell(e.life_months, { label: e.name + ' life in months', step: '1', width: '70px', onSave: async (v) => { if (!(v >= 1)) throw new Error('at least 1 month'); await write('overhead_equipment', { life_months: Math.round(v) }, e.id); render(); } })),
+        el('td', { class: 'num', text: money(Number(e.cost) / Number(e.life_months), true) }),
+        el('td', {}, el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Remove ' + e.name, onclick: async () => { if (!confirm('Remove ' + e.name + '?')) return; try { await remove('overhead_equipment', e.id); render(); } catch (x) { toast(x.message); } } }, icon('close')))))))));
+
+  return [el('div', { class: 'hq-grid2' }, settings, el('div', { class: 'hq-stack' }, tiers)), cats, rates, el('div', { class: 'hq-grid2' }, ohItems, equip)];
+}
+function rateForm(r) {
+  drawer(r.id ? r.name : 'Add a service', form([
+    { name: 'name', label: 'Service', required: true, value: r.name },
+    { name: 'category', label: 'Category', type: 'select', options: S.cats.map((c) => [c.name, c.name]), value: r.category || (S.cats[1] || S.cats[0] || {}).name, col: 1 },
+    { name: 'unit', label: 'Unit (what to measure)', required: true, value: r.unit, placeholder: 'e.g. per 100 sq ft', col: 1 },
+    { name: 'mh_per_unit', label: 'Man-hours per unit', type: 'number', step: 'any', min: '0', value: r.mh_per_unit ?? 0, col: 1 },
+    { name: 'material', label: 'Material', value: r.material, placeholder: 'Leave blank if none', col: 1 },
+    { name: 'material_cost', label: 'Material cost per unit ($)', type: 'money', value: r.material_cost ?? 0, col: 1 },
+    { name: 'markup', label: 'Material markup (%)', type: 'number', step: 'any', min: '0', value: r.markup != null ? Math.round(r.markup * 100000) / 1000 : 0, col: 1 },
+    { name: 'disposal', label: 'Dump fee per unit ($)', type: 'money', value: r.disposal ?? 0, col: 1 },
+    { name: 'active', label: 'Active', type: 'checkbox', text: 'Show on the Quote tab', value: r.id ? r.active : true, col: 1 },
+    { name: 'notes', label: 'Source / notes', type: 'textarea', max: 600, value: r.notes },
+  ], {
+    submit: r.id ? 'Save' : 'Add service',
+    onSave: async (v) => { for (const k of ['mh_per_unit', 'material_cost', 'markup', 'disposal']) v[k] = Number(v[k]) || 0; v.markup = v.markup / 100; if (!r.id) v.sort = S.rates.length; await write('pricing_rates', v, r.id); toast(r.id ? 'Saved' : 'Service added'); },
+    onDelete: r.id ? () => remove('pricing_rates', r.id) : null, deleteLabel: 'Delete service',
+  }), 'Pricing');
 }
 
 function viewFinance() {
