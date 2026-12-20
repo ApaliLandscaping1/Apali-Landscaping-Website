@@ -552,3 +552,22 @@ body.hq{font-family:"Helvetica Neue",Helvetica,var(--sans);font-weight:300}
 .hq-qw-num::-webkit-outer-spin-button,.hq-qw-num::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .hq-qw-num{-moz-appearance:textfield;appearance:textfield}
 @media (max-width:760px){.hq-qw-card>.hq-qw-bar{position:sticky;bottom:calc(92px + env(safe-area-inset-bottom));z-index:2;margin:0 -20px -24px;padding:14px 20px 18px;background:var(--forest)}}
+
+/* Dec 2026, owner's call: no pencil outlines on boxes, just the torn, scribbled edge of the fill */
+.hq-card::after,.hq-sk::after{display:none}
+.hq-kpi.attn{--card-fill:color-mix(in srgb,var(--clay) 12%,var(--card))}
+.hq-t-crew{--card-fill:color-mix(in srgb,var(--forest) 7%,var(--paper))}
+.hq-t-money{--card-fill:var(--card)}
+
+/* sidebar scroll: a hand-drawn track and a lichen thumb on the left of the menu */
+.hq-navs{position:relative;scrollbar-width:none;padding-left:16px !important}
+.hq-navs::-webkit-scrollbar{display:none}
+.hq-scrollwrap{position:relative;flex:1;min-height:0;display:flex}
+.hq-scrollwrap .hq-navs{flex:1;margin-left:-10px}
+.hq-sbar{position:absolute;left:-6px;top:6px;bottom:6px;width:12px;display:none;cursor:pointer;touch-action:none}
+.hq-scrollwrap.can .hq-sbar{display:block}
+.hq-sbar::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:2px;background:var(--cream);opacity:.28;border-radius:2px 1px 3px 1px/40px 60px 30px 50px}
+.hq-sthumb{position:absolute;left:1px;width:10px;top:0;height:60px;background:var(--lichen);-webkit-mask:var(--m-blob1) 0 0/100% 100% no-repeat;mask:var(--m-blob1) 0 0/100% 100% no-repeat;will-change:transform}
+.hq-sbar:hover .hq-sthumb,.hq-sbar.drag .hq-sthumb{background:var(--cream)}
+.hq-scrollwrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--forest));pointer-events:none;opacity:0;transition:opacity .2s ease}
+.hq-scrollwrap.more::after{opacity:1}

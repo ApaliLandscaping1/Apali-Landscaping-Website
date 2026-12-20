@@ -283,6 +283,35 @@ function dateRangeButton() {
   return wrap;
 }
 
+// a hand-drawn scroll bar for the sidebar menu: a pencil track and a lichen thumb you can drag
+function sidebarScroll(navs) {
+  const thumb = el('span', { class: 'hq-sthumb' });
+  const bar = el('span', { class: 'hq-sbar', 'aria-hidden': 'true' }, thumb);
+  const wrap = el('div', { class: 'hq-scrollwrap' }, bar, navs);
+  const sync = () => {
+    const { scrollHeight: sh, clientHeight: ch, scrollTop: st } = navs;
+    const can = sh > ch + 2;
+    wrap.classList.toggle('can', can); wrap.classList.toggle('more', can && st + ch < sh - 4);
+    if (!can) return;
+    const track = bar.clientHeight, h = Math.max(36, track * (ch / sh));
+    thumb.style.height = h + 'px';
+    thumb.style.transform = `translateY(${((st / (sh - ch)) * (track - h)).toFixed(1)}px)`;
+  };
+  navs.addEventListener('scroll', sync, { passive: true });
+  window.addEventListener('resize', sync);
+  let drag = null;
+  bar.addEventListener('pointerdown', (e) => {
+    const r = bar.getBoundingClientRect(), h = thumb.offsetHeight;
+    const toScroll = (y) => { navs.scrollTop = ((y - r.top - h / 2) / (r.height - h)) * (navs.scrollHeight - navs.clientHeight); };
+    toScroll(e.clientY); drag = toScroll; bar.classList.add('drag'); bar.setPointerCapture(e.pointerId);
+  });
+  bar.addEventListener('pointermove', (e) => { if (drag) drag(e.clientY); });
+  const end = () => { drag = null; bar.classList.remove('drag'); };
+  bar.addEventListener('pointerup', end); bar.addEventListener('pointercancel', end);
+  requestAnimationFrame(sync); setTimeout(sync, 300);
+  return wrap;
+}
+
 // ---------- shell ----------
 function buildShell() {
   const side = el('nav', { class: 'hq-side', 'aria-label': 'Team HQ' },
@@ -292,7 +321,7 @@ function buildShell() {
     if (r.group) { navs.append(el('p', { class: 'hq-group', text: r.group })); continue; }
     navs.append(el('a', { href: '#/' + r.id, class: 'hq-nav', 'data-route': r.id }, icon(r.icon), el('span', { text: r.label }), el('span', { class: 'hq-badge', hidden: true })));
   }
-  side.append(navs);
+  side.append(sidebarScroll(navs));
   side.append(el('div', { class: 'hq-me' }, el('span', { class: 'hq-av-dot', text: initials(S.me && S.me.name) }), el('span', { text: (S.me && S.me.name) || '' }), el('button', { type: 'button', text: 'Sign out', onclick: signOut })));
 
   const search = el('input', { type: 'search', placeholder: 'Search customers, jobs, requests…', 'aria-label': 'Search' });
@@ -822,14 +851,13 @@ function pillChart(data, isMoney) {
   [0, 0.25, 0.5, 0.75, 1].forEach((f) => { const y = H - f * (H - 24); s.append(svgEl('line', { x1: P, x2: W, y1: y, y2: y, class: 'gl' })); const t = svgEl('text', { x: P - 8, y: y + 4, 'text-anchor': 'end', class: 'ax' }); t.textContent = isMoney ? (f * top >= 1000 ? '$' + (f * top / 1000).toFixed(f * top % 1000 ? 1 : 0) + 'k' : '$' + Math.round(f * top)) : String(Math.round(f * top)); s.append(t); });
   const bw = (W - P) / data.length, w = Math.min(64, bw * 0.62);
   data.forEach((d, i) => {
-    const h = Math.max(w, (d.v / top) * (H - 24)), x = P + i * bw + (bw - w) / 2, last = i === data.length - 1;
-    const r = svgEl('rect', { x, y: H - h, width: w, height: h, rx: w / 2, class: (last ? 'pb on' : 'pb') + (d.v ? '' : ' zero') }); const tt = svgEl('title'); tt.textContent = `${d.label}: ${isMoney ? money(d.v) : d.v}`; r.append(tt); s.append(r);
+    const h = d.v ? Math.max(6, (d.v / top) * (H - 24)) : 4, x = P + i * bw + (bw - w) / 2, last = i === data.length - 1;
+    const r = svgEl('rect', { x, y: H - h, width: w, height: h, rx: 2.5, class: (last ? 'pb on' : 'pb') + (d.v ? '' : ' zero') }); const tt = svgEl('title'); tt.textContent = `${d.label}: ${isMoney ? money(d.v) : d.v}`; r.append(tt); s.append(r);
     const t = svgEl('text', { x: x + w / 2, y: H + 22, 'text-anchor': 'middle', class: 'ax' }); t.textContent = d.label; s.append(t);
     if (last) {
       const lab = isMoney ? money(d.v) : String(d.v), tw = lab.length * 7.4 + 18, ty = H - h - 34;
       s.append(svgEl('rect', { x: x + w / 2 - tw / 2, y: ty, width: tw, height: 22, rx: 11, class: 'tagb' }));
       const tx = svgEl('text', { x: x + w / 2, y: ty + 15, 'text-anchor': 'middle', class: 'tagt' }); tx.textContent = lab; s.append(tx);
-      s.append(svgEl('circle', { cx: x + w / 2, cy: H - h + w / 2, r: 6, class: 'dot' }));
     }
   });
   return el('div', { class: 'hq-chart hq-pill' }, s);
