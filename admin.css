@@ -571,3 +571,8 @@ body.hq{font-family:"Helvetica Neue",Helvetica,var(--sans);font-weight:300}
 .hq-sbar:hover .hq-sthumb,.hq-sbar.drag .hq-sthumb{background:var(--cream)}
 .hq-scrollwrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,var(--forest));pointer-events:none;opacity:0;transition:opacity .2s ease}
 .hq-scrollwrap.more::after{opacity:1}
+.hq-del{width:34px;height:34px;color:var(--rust)}
+.hq-del:hover{background:color-mix(in srgb,var(--rust) 10%,transparent)}
+.hq-del-cell{width:46px;text-align:right}
+.hq-del-btn{color:var(--rust) !important;--btn-ink:color-mix(in srgb,var(--rust) 45%,transparent)}
+@media (max-width:860px){.hq-table td.hq-del-cell{position:absolute;top:12px;right:0;width:auto}.hq-table tr:has(.hq-del-cell){position:relative}.hq-table tr:has(.hq-del-cell) td:first-child{padding-right:44px}}

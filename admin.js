@@ -70,6 +70,7 @@ const ICONS = {
   leaf: 'M5 19c0-8 6-13.5 14.5-14-1 8.4-6.3 14-14.5 14zM5 19l7.5-7.5',
   camera: 'M4.5 8h3l1.5-2.5h6L16.5 8h3v11h-15zM12 16.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   download: 'M12 4.5v10M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+  trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5',
   calc: 'M6.5 3.5h11v17h-11zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h3',
 };
 function icon(name) {
@@ -593,7 +594,8 @@ function requestForm(r = {}) {
       r.customer_id ? el('dt', { text: 'Customer' }) : null, r.customer_id ? el('dd', {}, el('a', { href: '#/customers?id=' + r.customer_id, class: 'hq-link', onclick: closeDrawer, text: (customer(r.customer_id) || {}).name || 'Open' })) : null) : null,
     r.id ? el('div', { class: 'hq-formbar', style: 'padding:0 0 18px' },
       btn(r.customer_id ? 'Book a job' : 'Make customer and book a job', () => convertRequest(r), 'hq-btn-primary', 'plus'),
-      btn(quoteFor('request', r.id) ? 'Open quote' : 'Price this job', () => { closeDrawer(); openQuote({ request_id: r.id }); }, '', 'calc')) : null,
+      btn(quoteFor('request', r.id) ? 'Open quote' : 'Price this job', () => { closeDrawer(); openQuote({ request_id: r.id }); }, '', 'calc'),
+      btn('Delete', async () => { if (await deleteRequest(r)) closeDrawer(); }, 'hq-btn-quiet hq-del-btn', 'trash')) : null,
     form([
       { name: 'name', label: 'Name', required: true, value: r.name },
       { name: 'phone', label: 'Phone', type: 'tel', value: r.phone, col: 1 },
@@ -828,11 +830,11 @@ function viewToday() {
     el('td', { text: j.scheduled_on ? fmtShort.format(parseDay(j.scheduled_on)) : '' }), el('td', {}, el('span', { class: 'hq-t-dot ' + (j.paid ? 'ok' : 'wait'), text: j.paid ? 'Paid' : 'Waiting' })), el('td', { class: 'num hq-money', text: money(j.price, true) })));
   const reqRows = S.requests.slice(0, 6).map((r) => el('tr', { class: 'click', onclick: () => requestForm(r) },
     el('td', {}, el('div', { class: 'hq-person' }, el('span', { class: 'hq-av-dot', text: initials(r.name) }), el('div', {}, el('p', { class: 'm', text: r.name }), el('p', { class: 's', text: (r.service || '') + (r.source ? ' · ' + r.source : '') })))),
-    el('td', { text: fmtShort.format(new Date(r.created_at)) }), el('td', {}, el('span', { class: 'hq-t-dot ' + (r.status === 'won' ? 'ok' : r.status === 'lost' ? 'off' : 'wait'), text: label(REQ_STATUS, r.status) })), el('td', { class: 'num hq-money', text: r.quote_amount ? money(r.quote_amount, true) : '–' })));
+    el('td', { text: fmtShort.format(new Date(r.created_at)) }), el('td', {}, el('span', { class: 'hq-t-dot ' + (r.status === 'won' ? 'ok' : r.status === 'lost' ? 'off' : 'wait'), text: label(REQ_STATUS, r.status) })), el('td', { class: 'num hq-money', text: r.quote_amount ? money(r.quote_amount, true) : '–' }), el('td', { class: 'hq-del-cell' }, reqTrash(r))));
   const tableCard = el('section', { class: 'hq-card hq-t-table' },
     el('div', { class: 'hq-card-h' }, el('div', {}, el('h2', { text: tab === 'pay' ? 'Recent payments' : 'Recent requests' }), el('p', { class: 'hq-note', text: tab === 'pay' ? 'Finished jobs, newest first' : 'Website, door to door and manual' })),
       el('div', { class: 'hq-t-toggle', role: 'group' }, ...[['pay', 'Payments'], ['req', 'Requests']].map(([k, l]) => el('button', { type: 'button', 'aria-pressed': String(tab === k), text: l, onclick: () => { S.ui.todayTab = k; render(); } })))),
-    table(tab === 'pay' ? ['Customer', 'Date', 'Status', 'Amount'] : ['Name', 'Received', 'Status', 'Quote'], tab === 'pay' ? payRows : reqRows, tab === 'pay' ? 'No finished jobs yet.' : 'No requests yet.'));
+    table(tab === 'pay' ? ['Customer', 'Date', 'Status', 'Amount'] : ['Name', 'Received', 'Status', 'Quote', ''], tab === 'pay' ? payRows : reqRows, tab === 'pay' ? 'No finished jobs yet.' : 'No requests yet.'));
 
   return [
     el('div', { class: 'hq-t-hello' }, el('h1', {}, 'Welcome back, ', el('span', { text: first })),
@@ -1006,7 +1008,7 @@ function viewCRM(q) {
     el('section', { class: 'hq-card' },
       el('div', { class: 'hq-toolbar' }, searchBox(S.ui.reqQ, 'Name, phone, email, notes', (v) => { S.ui.reqQ = v; rerenderKeepFocus(); })),
       chips([['all', 'All ' + S.requests.length], ['due', 'Due ' + due.length], ...REQ_STATUS.map(([k, l]) => [k, l + ' ' + (counts[k] || 0)])], S.ui.reqFilter, (k) => { S.ui.reqFilter = k; render(); }),
-      table(['Lead', 'Interested in', 'Source', 'Next step', 'Quote', 'Status'], list.map((r) => {
+      table(['Lead', 'Interested in', 'Source', 'Next step', 'Quote', 'Status', ''], list.map((r) => {
         const late = r.next_action_at && new Date(r.next_action_at) < new Date() && !['won', 'lost'].includes(r.status);
         const st = el('select', { class: 'hq-select', 'aria-label': 'Status for ' + r.name }, ...REQ_STATUS.map(([k, l]) => el('option', { value: k, text: l, selected: r.status === k })));
         st.addEventListener('click', (e) => e.stopPropagation());
@@ -1016,10 +1018,16 @@ function viewCRM(q) {
           el('td', {}, el('p', { text: r.service }), el('p', { class: 's', text: fmtWhen.format(new Date(r.created_at)) })),
           el('td', {}, el('p', { text: r.source || 'Website' })),
           el('td', {}, r.next_action ? el('p', { style: late ? 'color:var(--rust);font-weight:400' : null, text: r.next_action }) : el('p', { class: 's', text: r.status === 'new' ? 'Reply' : '–' }), r.next_action_at ? el('p', { class: 's', text: fmtWhen.format(new Date(r.next_action_at)) }) : null),
-          el('td', { class: 'num hq-money', text: money(r.quote_amount) }), el('td', {}, st));
+          el('td', { class: 'num hq-money', text: money(r.quote_amount) }), el('td', {}, st), el('td', { class: 'hq-del-cell' }, reqTrash(r)));
       }), 'No requests match.')),
   ];
 }
+// delete a quote request (from the website form or added by hand) after a confirm; quotes and jobs made from it stay
+async function deleteRequest(r) {
+  if (!confirm(`Delete ${r.name}'s request? This cannot be undone.`)) return false;
+  try { await remove('quote_requests', r.id); toast('Request deleted'); render(); return true; } catch (e) { toast(e.message); return false; }
+}
+const reqTrash = (r) => el('button', { type: 'button', class: 'hq-iconbtn hq-del', 'aria-label': `Delete ${r.name}'s request`, title: 'Delete request', onclick: (e) => { e.stopPropagation(); deleteRequest(r); } }, icon('trash'));
 function exportCSV() {
   const cell = (v) => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
   const head = ['Received', 'Name', 'Service', 'Phone', 'Email', 'Source', 'Status', 'Quote', 'Next step', 'Next step at', 'Address', 'Notes'];
