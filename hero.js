@@ -67,18 +67,50 @@
   window.addEventListener('load', function () { measure(); last = -1; onScroll(); });
 })();
 
-// Concept scene: pinned for two screens. The headline fills in word by word, real garden photos drift up
-// past it at their own speeds, then the paragraph and link settle in. Transform/opacity only.
+// Concept scene: the stage pins in the middle of the screen while the hero's cream is still sweeping in
+// (the section starts 2.53 screens before the hero ends) and the headline fills in word by word there.
+// Over the photo it reads in cream; where the cream "l" (and then the cream cover) has come in, it reads in
+// forest, split exactly along the cream's edge: a cream copy sits in the hero under the wordmark, and the
+// real forest headline is masked to the wordmark's shape. The garden photos and the paragraph keep their
+// old timing (LEAD screens later), so nothing after the headline moves. Transform/opacity/mask only.
 (function () {
   var sec = document.querySelector('.cz');
   if (!sec) return;
   var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   if (rm && rm.matches) { sec.classList.add('cz-still'); return; }
 
+  var head = sec.querySelector('.cz-h');
   var words = Array.prototype.slice.call(sec.querySelectorAll('.cz-h .w'));
   var photos = Array.prototype.slice.call(sec.querySelectorAll('.cz-ph'));
   var sub = sec.querySelector('.cz-sub');
+  var LEAD = 1.28; // screens between the stage pinning and where the old scene used to start
   var top = 0, dist = 1, vh = 1, ticking = false, last = -1;
+
+  // the cream copy, under the hero wordmark
+  var hzStage = document.querySelector('.hz-stage'), hzSvg = document.querySelector('.hz-word svg');
+  var cover = document.querySelector('.hz-cover');
+  var ghost = null, ghostHead = null, ghostWords = [], maskUrl = '';
+  if (hzStage && hzSvg && cover) {
+    ghost = sec.querySelector('.cz-copy').cloneNode(true);
+    ghost.classList.add('cz-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    Array.prototype.forEach.call(ghost.querySelectorAll('[id]'), function (el) { el.removeAttribute('id'); });
+    hzStage.insertBefore(ghost, hzStage.querySelector('.hz-shade').nextSibling);
+    ghostHead = ghost.querySelector('.cz-h');
+    ghostWords = Array.prototype.slice.call(ghost.querySelectorAll('.cz-h .w'));
+    var m = hzSvg.cloneNode(true);
+    m.removeAttribute('style'); m.removeAttribute('class'); m.removeAttribute('role'); m.removeAttribute('aria-label');
+    m.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); m.setAttribute('fill', '#000');
+    m.setAttribute('preserveAspectRatio', 'none');
+    maskUrl = 'url("data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(m)) + '")';
+  }
+  function setMask(img, size, pos) {
+    var st = head.style;
+    st.setProperty('-webkit-mask-image', img); st.setProperty('mask-image', img);
+    st.setProperty('-webkit-mask-size', size); st.setProperty('mask-size', size);
+    st.setProperty('-webkit-mask-position', pos); st.setProperty('mask-position', pos);
+    st.setProperty('-webkit-mask-repeat', 'no-repeat'); st.setProperty('mask-repeat', 'no-repeat');
+  }
 
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   var allPhotos = photos;
@@ -90,20 +122,42 @@
   }
   function frame() {
     ticking = false;
-    // start a little before the stage pins, while it is still rising over the hero's cream
-    var p = (window.scrollY - top + vh * 0.6) / (dist + vh * 0.6);
-    p = clamp(p);
-    if (p === last) return;
-    last = p;
+    var y = window.scrollY - top;
+    if (y === last) return;
+    last = y;
+    var w = y / vh; // screens since the stage pinned
+
+    // the headline: hidden until it is pinned, then filled in word by word
+    var ho = clamp(w / 0.06).toFixed(3);
+    head.style.opacity = ho;
+    if (ghostHead) ghostHead.style.opacity = ho;
     var n = words.length;
     for (var i = 0; i < n; i++) {
-      var a = 0.08 + i * (0.42 / n);
-      words[i].style.opacity = (0.13 + 0.87 * clamp((p - a) / 0.1)).toFixed(3);
+      var o = (0.13 + 0.87 * clamp((w - (0.02 + i * 0.103)) / 0.22)).toFixed(3);
+      words[i].style.opacity = o;
+      if (ghostWords[i]) ghostWords[i].style.opacity = o;
     }
+    // forest only where the cream is: the wordmark's shape, plus however far the cream cover has faded in
+    if (ghost) {
+      var c = parseFloat(cover.style.opacity) || 0;
+      if (c >= 0.999 || w < 0) {
+        if (head.dataset.mask) { setMask('none', 'auto', '0 0'); head.dataset.mask = ''; }
+      } else {
+        var r = hzSvg.getBoundingClientRect(), h = head.getBoundingClientRect();
+        setMask(maskUrl + ', linear-gradient(rgba(0,0,0,' + c.toFixed(3) + '),rgba(0,0,0,' + c.toFixed(3) + '))',
+          r.width.toFixed(1) + 'px ' + r.height.toFixed(1) + 'px, 100% 100%',
+          (r.left - h.left).toFixed(1) + 'px ' + (r.top - h.top).toFixed(1) + 'px, 0 0');
+        head.dataset.mask = '1';
+      }
+    }
+
+    // photos and paragraph: the old scene's clock
+    var od = dist - LEAD * vh;
+    var p = clamp((y - LEAD * vh + vh * 0.6) / (od + vh * 0.6));
     for (var j = 0; j < photos.length; j++) {
       var sp = parseFloat(photos[j].getAttribute('data-speed')) || 1;
-      var y = (0.42 - p) * vh * 2.3 * sp;
-      photos[j].style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0) rotate(var(--r))';
+      var py = (0.42 - p) * vh * 2.3 * sp;
+      photos[j].style.transform = 'translate3d(0,' + py.toFixed(1) + 'px,0) rotate(var(--r))';
     }
     var s = clamp((p - 0.55) / 0.15);
     s = s * s * (3 - 2 * s);

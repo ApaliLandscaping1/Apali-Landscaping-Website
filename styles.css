@@ -123,6 +123,7 @@ body *{font-variation-settings:"SOFT" 100,"WONK" 0}
 /* one sun on screen at a time: the corner mark waits until the hero wordmark (with its own sun) is gone */
 .mark{transition:color .4s ease,opacity .4s ease}.at-hero .mark{opacity:0;pointer-events:none}
 /* concept scene: pinned; the headline fills in word by word while real garden photos drift up past it at different speeds */
+.cz{pointer-events:none}.cz-sub{pointer-events:auto}.cz-ghost{position:absolute !important;inset:0;z-index:1 !important;color:var(--cream);pointer-events:none}.cz-ghost .cz-sub{visibility:hidden}.cz-ghost .cz-h{opacity:0;text-shadow:0 1px 24px color-mix(in srgb,var(--forest) 70%,transparent)}
 .cz-stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden}
 .cz-ph{position:absolute;margin:0;z-index:1;transform:translate3d(0,120vh,0) rotate(var(--r));will-change:transform}
 .cz-ph img{display:block;width:100%;height:auto;aspect-ratio:506/900;object-fit:cover}

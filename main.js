@@ -43,6 +43,8 @@
       // A rough edge (.ske) hangs the previous section's colour over this section's top, so start the zone below it.
       var edge = $(':scope > .ske:not(.up)', el);
       var lip = edge ? edge.offsetHeight * 0.75 : 0;
+      // data-logo-skip: screens to wait before the zone starts (the concept stage pins while the hero photo still shows)
+      lip += (parseFloat(el.getAttribute('data-logo-skip')) || 0) * window.innerHeight;
       return { top: r.top + sy + lip, bottom: r.bottom + sy, tone: el.getAttribute('data-logo') === 'dark' ? 'rust' : 'cream' };
     });
     navZones = [];
