@@ -18,7 +18,9 @@ create table public.reels (
   results jsonb not null default '{}'::jsonb check (jsonb_typeof(results) = 'object'), -- {d1:{views,...}, d7:{...}}
   notes text check (notes is null or char_length(notes) <= 4000)
 );
-select public.admin_policies('reels');
+alter table public.reels enable row level security;
+grant select, insert, update, delete on public.reels to authenticated;
+create policy "admins all" on public.reels for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
 create index reels_post_on on public.reels (post_on desc nulls first);
 
 create table public.reel_steps (
@@ -30,7 +32,9 @@ create table public.reel_steps (
   done_at timestamptz,
   done_by uuid references public.team_members (id) on delete set null
 );
-select public.admin_policies('reel_steps');
+alter table public.reel_steps enable row level security;
+grant select, insert, update, delete on public.reel_steps to authenticated;
+create policy "admins all" on public.reel_steps for all to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
 create index reel_steps_reel on public.reel_steps (reel_id, branch, sort);
 
 -- The first reel: gas blowers vs. Apali (posting date not set yet).
