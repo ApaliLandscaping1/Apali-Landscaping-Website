@@ -63,6 +63,7 @@ const ICONS = {
   alert: 'M12 4.5 20.5 19h-17zM12 10v4M12 16.5v.01',
   clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2',
   left: 'M14.5 6 8.5 12l6 6',
+  up: 'M6 14.5 12 8.5l6 6',
   right: 'M9.5 6l6 6-6 6',
   close: 'M6 6l12 12M18 6 6 18',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
@@ -104,7 +105,7 @@ const S = {
   session: null, me: null,
   requests: [], customers: [], jobs: [], services: [], team: [], codes: new Map(), availability: [], timeOff: [],
   expenses: [], equipment: [], knocks: [], visits: [], settings: { hourly_rate: 40, mowing_minimum: 45, bagging_fee: 5, min_job: 50, round_to: 5, default_crew: 2, min_wage: 7.25, billable_hours: 100, kept_pct: 0.25 },
-  rates: [], cats: [], tiers: [], ohItems: [], ohEquip: [], quotes: [], draft: null,
+  rates: [], cats: [], tiers: [], ohItems: [], ohEquip: [], quotes: [], draft: null, reels: [], reelSteps: [],
   loadedAt: 0, ui: { reqFilter: 'all', reqQ: '', jobFilter: 'upcoming', jobQ: '', custQ: '', expFilter: 'approve', week: monday(new Date()), availWeek: monday(new Date()), finMonth: null, knockWho: 'all' },
 };
 const byId = (list, id) => list.find((x) => x.id === id);
@@ -181,6 +182,8 @@ async function loadAll() {
     db.from('overhead_items').select('*').order('sort'),
     db.from('overhead_equipment').select('*').order('sort'),
     db.from('quotes').select('*').order('updated_at', { ascending: false }).limit(1000),
+    db.from('reels').select('*').order('post_on', { ascending: false, nullsFirst: true }).limit(1000),
+    db.from('reel_steps').select('*').order('sort').limit(20000),
   ]);
   const err = q.find((r) => r.error);
   if (err) throw err.error;
@@ -189,9 +192,10 @@ async function loadAll() {
   [S.availability, S.timeOff, S.expenses, S.equipment, S.knocks, S.visits] = q.slice(6, 12).map((r) => r.data || []);
   if (q[12].data) S.settings = q[12].data;
   [S.rates, S.cats, S.tiers, S.ohItems, S.ohEquip, S.quotes] = q.slice(13, 19).map((r) => r.data || []);
+  [S.reels, S.reelSteps] = q.slice(19, 21).map((r) => r.data || []);
   S.loadedAt = Date.now();
 }
-const TABLES = { quote_requests: 'requests', customers: 'customers', jobs: 'jobs', services: 'services', team_members: 'team', availability: 'availability', time_off: 'timeOff', expenses: 'expenses', equipment: 'equipment', door_knocks: 'knocks', business_settings: null, pricing_rates: 'rates', pricing_categories: 'cats', crew_tiers: 'tiers', overhead_items: 'ohItems', overhead_equipment: 'ohEquip', quotes: 'quotes' };
+const TABLES = { quote_requests: 'requests', customers: 'customers', jobs: 'jobs', services: 'services', team_members: 'team', availability: 'availability', time_off: 'timeOff', expenses: 'expenses', equipment: 'equipment', door_knocks: 'knocks', business_settings: null, pricing_rates: 'rates', pricing_categories: 'cats', crew_tiers: 'tiers', overhead_items: 'ohItems', overhead_equipment: 'ohEquip', quotes: 'quotes', reels: 'reels', reel_steps: 'reelSteps' };
 async function write(table, values, id, idCol = 'id') {
   const q = id != null ? db.from(table).update(values).eq(idCol, id) : db.from(table).insert(values);
   const { data, error } = await q.select();
@@ -1175,7 +1179,19 @@ function viewExpenses() {
   ];
 }
 
-function viewMarketing() {
+function viewMarketing(q) {
+  const tab = q.get('tab') || 'overview';
+  const tabs = [['overview', 'Overview'], ['videos', 'Video scripts']];
+  const nav = el('div', { class: 'hq-pr-tabs', role: 'tablist' }, ...tabs.map(([k, l]) => el('a', { href: '#/marketing?tab=' + k, role: 'tab', 'aria-selected': String(k === tab), class: 'hq-chip', text: l })));
+  if (tab === 'videos') {
+    const reel = q.get('reel') && byId(S.reels, q.get('reel'));
+    if (reel) return viewReel(reel);
+    return [head('Growth', 'Marketing', 'Reels for @apali.atl, one folder per posting date.', btn('New reel', () => reelForm(), 'hq-btn-primary', 'plus')), nav, viewReelFolders()];
+  }
+  const [h, ...rest] = marketingOverview();
+  return [h, nav, ...rest];
+}
+function marketingOverview() {
   const d30 = Date.now() - 30 * DAY, d90 = Date.now() - 90 * DAY;
   const req90 = S.requests.filter((r) => new Date(r.created_at) > d90);
   const bySrc = new Map(); req90.forEach((r) => bySrc.set(r.source || 'Website', (bySrc.get(r.source || 'Website') || 0) + 1));
@@ -1195,6 +1211,311 @@ function viewMarketing() {
       card('Last 30 days', 'Where visitors come from', null, barList([...ref].sort((a, b) => b[1] - a[1]).slice(0, 8), sess.length, 'No visits counted yet.')),
       card('All time', 'How customers found us', null, (() => { const m = new Map(); S.customers.forEach((c) => m.set(c.source || 'Not sure', (m.get(c.source || 'Not sure') || 0) + 1)); return barList([...m].sort((a, b) => b[1] - a[1]), S.customers.length, 'No customers yet.'); })())),
   ];
+}
+
+// ================= Marketing > Video scripts: reels in date folders, each with a check-off mind map =================
+const BRANCHES = [
+  ['plan', 'Plan', 'Hook, script, approval'],
+  ['film', 'Film', 'Every shot in the script'],
+  ['edit', 'Edit', 'Cut, text, sound, cover'],
+  ['post', 'Post', 'Caption and going live'],
+  ['results', 'Results', 'How it did'],
+];
+const DEFAULT_STEPS = {
+  plan: ['Pick the hook', 'Write the script', 'Fact-check every claim', 'Both founders approve'],
+  film: ['Film every shot in the script'],
+  edit: ['Rough cut to time', 'On-screen text', 'Sound and music', 'Crop to 9:16', 'Cover frame'],
+  post: ['Caption and hashtags', 'Posted to @apali.atl', 'Shared to story'],
+  results: ['24-hour numbers', '7-day numbers'],
+};
+const RESULT_FIELDS = [['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['shares', 'Shares'], ['saves', 'Saves'], ['follows', 'New follows'], ['leads', 'Leads']];
+const stepsOf = (reelId) => S.reelSteps.filter((s) => s.reel_id === reelId);
+const branchSteps = (reelId, b) => stepsOf(reelId).filter((s) => s.branch === b).sort((a, c) => a.sort - c.sort);
+const safeUrl = (u) => (/^https:\/\//i.test(u || '') ? u : null);
+const reelHref = (r) => '#/marketing?tab=videos&reel=' + r.id;
+function reelProgress(reelId) { const st = stepsOf(reelId); return { done: st.filter((s) => s.done_at).length, total: st.length }; }
+function nextStep(reelId) {
+  for (const [b, name] of BRANCHES) { const s = branchSteps(reelId, b).find((x) => !x.done_at); if (s) return name + ': ' + s.label; }
+  return null;
+}
+function folderLabel(day) {
+  if (!day) return ['No date yet', 'Pick a posting date when it is ready'];
+  const d = parseDay(day), diff = dayDiff(day, todayStr());
+  const when = diff === 0 ? 'Posting today' : diff === 1 ? 'Posting tomorrow' : diff > 1 ? `Posting in ${diff} days` : diff === -1 ? 'Posted yesterday' : `Posted ${-diff} days ago`;
+  return [d.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }), when];
+}
+function progressBar(done, total) {
+  return el('span', { class: 'hq-rl-bar', role: 'img', 'aria-label': `${done} of ${total} steps done` }, el('span', { style: `transform:scaleX(${total ? (done / total).toFixed(3) : 0})` }));
+}
+
+function viewReelFolders() {
+  if (!S.reels.length) return card(null, 'No reels yet', null, el('p', { class: 'hq-empty', text: 'Start one with New reel. Each reel gets a folder for its posting date and a map of steps to check off.' }));
+  // upcoming dates first (soonest on top), then reels with no date, then past dates (newest first)
+  const t = todayStr(), groups = new Map();
+  for (const r of S.reels) { const k = r.post_on || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const keys = [...groups.keys()];
+  const order = [...keys.filter((k) => k && k >= t).sort(), ...keys.filter((k) => !k), ...keys.filter((k) => k && k < t).sort().reverse()];
+  return el('div', { class: 'hq-folders' }, ...order.map((k) => {
+    const [title, sub] = folderLabel(k || null), list = groups.get(k);
+    return el('section', { class: 'hq-folder' + (k && k < t ? ' past' : '') },
+      el('div', { class: 'hq-folder-tab', 'aria-hidden': 'true' }),
+      el('div', { class: 'hq-folder-h' },
+        el('div', {}, el('h2', { text: title }), el('p', { class: 'hq-note', text: sub + ' · ' + list.length + (list.length === 1 ? ' reel' : ' reels') })),
+        el('button', { type: 'button', class: 'hq-link', text: 'Add a reel', onclick: () => reelForm(null, k || null) })),
+      el('ul', { class: 'hq-rl' }, ...list.map((r) => {
+        const p = reelProgress(r.id), nx = nextStep(r.id);
+        return el('li', {}, el('a', { href: reelHref(r), class: 'hq-rl-row' },
+          el('span', { class: 'hq-rl-t' }, el('b', { text: r.title }), el('span', { class: 'hq-note', text: p.total && p.done === p.total ? 'Every step done' : nx ? 'Next: ' + nx : 'No steps yet' })),
+          el('span', { class: 'hq-rl-p' }, progressBar(p.done, p.total), el('span', { class: 'hq-note', text: `${p.done}/${p.total}` })),
+          icon('right')));
+      })));
+  }));
+}
+
+async function toggleStep(step) {
+  const done = !step.done_at;
+  const before = { done_at: step.done_at, done_by: step.done_by };
+  Object.assign(step, { done_at: done ? new Date().toISOString() : null, done_by: done ? (S.me && S.me.id) || null : null });
+  render();
+  try { await write('reel_steps', { done_at: step.done_at, done_by: step.done_by }, step.id); }
+  catch (e) { Object.assign(step, before); render(); toast('Could not save: ' + e.message); }
+}
+
+// the mind map: the reel in the middle, a branch per stage, a pill per step (tap to check off)
+function reelMap(reel) {
+  const branchNode = (b, name) => {
+    const st = branchSteps(reel.id, b), d = st.filter((s) => s.done_at).length;
+    return el('button', { type: 'button', class: 'hq-mm-branch', 'data-b': b, 'aria-label': `${name}: ${d} of ${st.length} done. Edit steps`, onclick: () => stepsForm(reel, b) },
+      el('b', { text: name }), el('span', { text: st.length ? `${d}/${st.length} done` : 'Add steps' }));
+  };
+  const pill = (s) => {
+    const who = s.done_by && member(s.done_by);
+    return el('button', { type: 'button', class: 'hq-mm-step', 'data-b': s.branch, 'aria-pressed': String(!!s.done_at), title: s.done_at ? `Done${who ? ' by ' + who.name : ''} ${fmtWhen.format(new Date(s.done_at))}` : 'Tap when done', onclick: () => toggleStep(s) },
+      el('i', { 'aria-hidden': 'true' }, svgCheck()), el('span', { text: s.label }));
+  };
+  const p = reelProgress(reel.id);
+  const center = el('div', { class: 'hq-mm-center' }, el('b', { text: reel.title }),
+    el('span', { text: reel.post_on ? folderLabel(reel.post_on)[0] : 'No posting date yet' }),
+    el('span', { class: 'hq-mm-prog' }, progressBar(p.done, p.total), `${p.done} of ${p.total} done`));
+  const col = (b) => { const [, name] = BRANCHES.find((x) => x[0] === b); return el('div', { class: 'hq-mm-group', 'data-b': b }, branchNode(b, name), el('div', { class: 'hq-mm-leaves' }, ...branchSteps(reel.id, b).map(pill))); };
+  const stage = el('div', { class: 'hq-mm-stage' },
+    el('div', { class: 'hq-mm-l' }, col('plan'), col('post')),
+    el('div', { class: 'hq-mm-c' }, center),
+    el('div', { class: 'hq-mm-r' }, col('film'), col('edit')),
+    el('div', { class: 'hq-mm-b' }, col('results')));
+  const lines = svgEl('svg', { class: 'hq-mm-lines', 'aria-hidden': 'true' });
+  const wrap = el('div', { class: 'hq-mm', role: 'group', 'aria-label': 'Steps for this reel' }, lines, stage);
+  // draw the curves from the real positions once laid out, and again whenever the size changes
+  const draw = () => {
+    if (!wrap.isConnected) { ro.disconnect(); return; }
+    const box = wrap.getBoundingClientRect();
+    if (!box.width) return;
+    lines.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+    lines.setAttribute('width', box.width); lines.setAttribute('height', box.height);
+    lines.replaceChildren();
+    const r = (n) => { const b = n.getBoundingClientRect(); return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top, cx: b.left - box.left + b.width / 2, cy: b.top - box.top + b.height / 2 }; };
+    const curve = (a, z, b, horiz, done) => {
+      const path = horiz
+        ? `M${a.x},${a.y} C${(a.x + z.x) / 2},${a.y} ${(a.x + z.x) / 2},${z.y} ${z.x},${z.y}`
+        : `M${a.x},${a.y} C${a.x},${(a.y + z.y) / 2} ${z.x},${(a.y + z.y) / 2} ${z.x},${z.y}`;
+      lines.append(svgEl('path', { d: path, class: 'hq-mm-line' + (done ? ' done' : ''), 'data-b': b }));
+    };
+    const stacked = wrap.classList.contains('stack');
+    const c = r(center);
+    wrap.querySelectorAll('.hq-mm-group').forEach((g) => {
+      const b = g.dataset.b, node = r(g.querySelector('.hq-mm-branch'));
+      const left = ['plan', 'post'].includes(b), bottom = b === 'results';
+      if (stacked) {
+        const x = node.l + 18;
+        g.querySelectorAll('.hq-mm-step').forEach((s) => {
+          const sr = r(s), y = sr.cy;
+          lines.append(svgEl('path', { d: `M${x},${node.b} V${y - 8} Q${x},${y} ${x + 8},${y} H${sr.l}`, class: 'hq-mm-line' + (s.getAttribute('aria-pressed') === 'true' ? ' done' : ''), 'data-b': b }));
+        });
+        return;
+      }
+      if (bottom) curve({ x: c.cx, y: c.b }, { x: node.cx, y: node.t }, b, false, false);
+      else curve({ x: left ? c.l : c.r, y: c.cy }, { x: left ? node.r : node.l, y: node.cy }, b, true, false);
+      g.querySelectorAll('.hq-mm-step').forEach((s) => {
+        const sr = r(s), done = s.getAttribute('aria-pressed') === 'true';
+        if (bottom) curve({ x: node.cx, y: node.b }, { x: sr.cx, y: sr.t }, b, false, done);
+        else curve({ x: left ? node.l : node.r, y: node.cy }, { x: left ? sr.r : sr.l, y: sr.cy }, b, true, done);
+      });
+    });
+  };
+  // spread out like a mind map when every side fits; otherwise stack each branch under the reel
+  const fit = () => {
+    wrap.classList.remove('stack');
+    wrap.classList.add('measure'); // read each step's one-line width (capped at the pill's max) before deciding
+    const tight = wrap.clientWidth < 700 || [...wrap.querySelectorAll('.hq-mm-l .hq-mm-group, .hq-mm-r .hq-mm-group')].some((g) => {
+      const leaves = [...g.querySelectorAll('.hq-mm-step')];
+      const need = g.querySelector('.hq-mm-branch').offsetWidth + 36 + Math.max(0, ...leaves.map((x) => Math.min(x.offsetWidth, 220)));
+      return need > g.parentElement.clientWidth + 1;
+    });
+    wrap.classList.remove('measure');
+    wrap.classList.toggle('stack', tight);
+    draw();
+  };
+  let lastW = 0;
+  const ro = new ResizeObserver(() => { if (wrap.clientWidth !== lastW) { lastW = wrap.clientWidth; fit(); } else draw(); });
+  ro.observe(wrap);
+  requestAnimationFrame(fit);
+  return wrap;
+}
+function svgCheck() { const s = svgEl('svg', { viewBox: '0 0 16 16' }); s.append(svgEl('path', { d: 'M3.5 8.5l3 3 6-7' })); return s; }
+
+function viewReel(reel) {
+  watchReel(reel.id);
+  const beats = Array.isArray(reel.beats) ? reel.beats : [], clips = Array.isArray(reel.clips) ? reel.clips : [], res = reel.results || {};
+  const edit = (title, fn) => el('button', { type: 'button', class: 'hq-link', text: title, onclick: fn });
+  const scriptTable = beats.length ? el('div', { class: 'hq-tablewrap' }, el('table', { class: 'hq-table hq-script' },
+    el('thead', {}, el('tr', {}, el('th', { text: 'Time' }), el('th', { text: 'On screen' }), el('th', { text: 'Voiceover / text' }))),
+    el('tbody', {}, ...beats.map((x) => el('tr', {}, el('td', { 'data-label': 'Time', class: 'nowrap', text: x.time || '' }), el('td', { 'data-label': 'On screen', text: x.screen || '' }), el('td', { 'data-label': 'Voiceover / text', text: x.voice || '' })))))) : el('p', { class: 'hq-empty', text: 'No script yet.' });
+  const clipList = clips.length ? el('ul', { class: 'hq-clips' }, ...clips.map((x) => el('li', {}, el('span', { class: 'hq-note', text: x.beat || '' }),
+    safeUrl(x.url) ? el('a', { href: safeUrl(x.url), target: '_blank', rel: 'noopener', class: 'hq-link', text: x.label || x.url }) : el('span', { text: x.label || '' })))) : el('p', { class: 'hq-empty', text: 'No footage links yet.' });
+  const copyBtn = el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-quiet', text: 'Copy caption', onclick: async () => {
+    try { await navigator.clipboard.writeText([reel.caption, reel.hashtags].filter(Boolean).join('\n\n')); toast('Caption copied'); } catch (e) { toast('Could not copy here'); } } });
+  const resultCol = (k, name) => { const r = res[k] || {}; return el('div', { class: 'hq-res' }, el('h3', { text: name }),
+    el('dl', {}, ...RESULT_FIELDS.flatMap(([f, l]) => [el('dt', { text: l }), el('dd', { text: r[f] == null || r[f] === '' ? '–' : Number(r[f]).toLocaleString('en-US') })]))); };
+  return [
+    el('a', { href: '#/marketing?tab=videos', class: 'hq-link', style: 'display:inline-flex;gap:4px;align-items:center;margin-bottom:10px', text: '← All video scripts' }),
+    head(reel.post_on ? folderLabel(reel.post_on)[0] : 'No posting date yet', reel.title, reel.hook || null, btn('Edit details', () => reelForm(reel), '', null)),
+    reelMap(reel),
+    el('div', { class: 'hq-grid2' },
+      card('Script', 'Shot by shot', el('div', { class: 'hq-actions' }, beats.length ? edit('Add film steps', () => filmStepsFromScript(reel)) : null, edit('Edit', () => scriptForm(reel))), scriptTable),
+      card('Footage', 'Clips and links', edit('Edit', () => clipsForm(reel)), clipList),
+      card('Caption', 'For the post', el('div', { class: 'hq-actions' }, reel.caption ? copyBtn : null, edit('Edit', () => captionForm(reel))),
+        reel.caption ? el('p', { class: 'hq-pre', text: reel.caption }) : el('p', { class: 'hq-empty', text: 'No caption yet.' }),
+        reel.hashtags ? el('p', { class: 'hq-note hq-pre', text: reel.hashtags }) : null),
+      card('Results', 'After posting', edit('Edit', () => resultsForm(reel)), el('div', { class: 'hq-res2' }, resultCol('d1', '24 hours'), resultCol('d7', '7 days')))),
+    card('Before posting', 'Honesty checks', edit('Edit', () => checksForm(reel)), reel.checks ? el('ul', { class: 'hq-checklist' }, ...reel.checks.split('\n').filter((l) => l.trim()).map((l) => el('li', { text: l.trim() }))) : el('p', { class: 'hq-empty', text: 'Note any claim that needs a source or a caveat.' })),
+  ];
+}
+
+// keep check-offs in sync while a reel is open: pull its steps every 15 seconds
+let reelTimer = null;
+function watchReel(id) {
+  clearInterval(reelTimer);
+  reelTimer = setInterval(async () => {
+    const r = currentRoute();
+    if (r.id !== 'marketing' || r.q.get('reel') !== id || document.visibilityState !== 'visible') { if (r.q.get('reel') !== id) clearInterval(reelTimer); return; }
+    if (document.querySelector('.hq-drawer')) return;
+    const { data, error } = await db.from('reel_steps').select('*').eq('reel_id', id).order('sort');
+    if (error || !data) return;
+    const sig = (l) => l.map((s) => s.id + s.label + s.done_at + s.sort).sort().join('|');
+    if (sig(data) === sig(stepsOf(id))) return;
+    S.reelSteps = S.reelSteps.filter((s) => s.reel_id !== id).concat(data);
+    render();
+  }, 15000);
+}
+
+function reelForm(reel, day) {
+  const isNew = !reel;
+  drawer(isNew ? 'New reel' : 'Reel details', form([
+    { name: 'title', label: 'Working title', value: reel && reel.title, required: true, placeholder: 'Gas blowers vs. Apali' },
+    { name: 'post_on', label: 'Posting date (its folder)', type: 'date', value: reel ? reel.post_on : day },
+    { name: 'hook', label: 'Hook (first 2 seconds)', type: 'textarea', value: reel && reel.hook, max: 600 },
+    { name: 'notes', label: 'Notes', type: 'textarea', value: reel && reel.notes, max: 4000 },
+    isNew ? { type: 'note', text: 'It starts with the standard steps: Plan, Film, Edit, Post and Results. Tap a branch on the map to change them.' } : null,
+  ].filter(Boolean), {
+    submit: isNew ? 'Create reel' : 'Save',
+    onSave: async (v) => {
+      if (!isNew) { await write('reels', { ...v, updated_at: new Date().toISOString() }, reel.id); toast('Saved'); return; }
+      const row = await write('reels', { ...v, created_by: (S.me && S.me.id) || null });
+      const steps = Object.entries(DEFAULT_STEPS).flatMap(([branch, labels]) => labels.map((label, i) => ({ reel_id: row.id, branch, label, sort: i + 1 })));
+      await write('reel_steps', steps);
+      location.hash = reelHref(row);
+      toast('Reel created');
+    },
+    onDelete: isNew ? null : async () => { await remove('reels', reel.id); S.reelSteps = S.reelSteps.filter((s) => s.reel_id !== reel.id); location.hash = '#/marketing?tab=videos'; },
+    deleteLabel: 'Delete this reel',
+  }), isNew ? 'Video scripts' : reel.title);
+}
+
+// a small editor for repeating rows (script beats, clips, steps): add, remove and reorder lines
+function rowsEditor(cols, rows, blank) {
+  const list = el('div', { class: 'hq-rows-ed' });
+  const addRow = (vals) => {
+    const inputs = cols.map(([k, l, type]) => { const i = type === 'textarea' ? el('textarea', { 'aria-label': l, placeholder: l, rows: 2 }) : el('input', { type: 'text', 'aria-label': l, placeholder: l }); i.value = (vals && vals[k]) || ''; i.dataset.k = k; return i; });
+    const row = el('div', { class: 'hq-row-ed' }, el('div', { class: 'hq-row-in' }, ...inputs),
+      el('div', { class: 'hq-row-tools' },
+        el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Move up', onclick: () => { if (row.previousElementSibling) list.insertBefore(row, row.previousElementSibling); } }, icon('up')),
+        el('button', { type: 'button', class: 'hq-iconbtn', 'aria-label': 'Remove', onclick: () => row.remove() }, icon('trash'))));
+    list.append(row);
+    return inputs[0];
+  };
+  rows.forEach(addRow);
+  const add = el('button', { type: 'button', class: 'hq-btn hq-btn-sm hq-btn-quiet', onclick: () => addRow(blank).focus() }, icon('plus'), 'Add a line');
+  const read = () => [...list.children].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value.trim()]))).filter((o) => Object.values(o).some(Boolean));
+  return { node: el('div', {}, list, add), read };
+}
+function rowsDrawer(title, eyebrow, editor, onSave, note) {
+  const err = el('span', { class: 'hq-err', 'aria-live': 'polite' });
+  const save = el('button', { type: 'submit', class: 'hq-btn hq-btn-primary', text: 'Save' });
+  const f = el('form', { class: 'hq-form', novalidate: true }, note ? el('p', { class: 'hq-note', text: note }) : null, editor.node,
+    el('div', { class: 'hq-formbar' }, save, el('button', { type: 'button', class: 'hq-btn hq-btn-quiet', text: 'Cancel', onclick: closeDrawer }), err));
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault(); save.disabled = true; err.textContent = '';
+    try { await onSave(editor.read()); closeDrawer(); render(); toast('Saved'); } catch (ex) { err.textContent = ex.message || 'That did not save.'; } finally { save.disabled = false; }
+  });
+  drawer(title, f, eyebrow);
+}
+function scriptForm(reel) {
+  const ed = rowsEditor([['time', 'Time, e.g. 0–3s'], ['screen', 'What is on screen', 'textarea'], ['voice', 'Voiceover or on-screen text', 'textarea']], reel.beats || [], {});
+  rowsDrawer('Script', reel.title, ed, (rows) => write('reels', { beats: rows, updated_at: new Date().toISOString() }, reel.id), 'One line per beat. The arrow moves a line up.');
+}
+function clipsForm(reel) {
+  const ed = rowsEditor([['beat', 'Which beat, e.g. 0–3s'], ['label', 'What it is'], ['url', 'Link (https://…)']], reel.clips || [], {});
+  rowsDrawer('Footage', reel.title, ed, (rows) => {
+    const bad = rows.find((r) => r.url && !safeUrl(r.url));
+    if (bad) throw new Error('Links must start with https://');
+    return write('reels', { clips: rows, updated_at: new Date().toISOString() }, reel.id);
+  }, 'Paste links to stock clips or to your own footage in Google Drive or iCloud.');
+}
+function stepsForm(reel, b) {
+  const [, name, sub] = BRANCHES.find((x) => x[0] === b), current = branchSteps(reel.id, b);
+  const ed = rowsEditor([['label', 'Step']], current.map((s) => ({ label: s.label, id: s.id })), {});
+  // keep each step's id on its row so check-offs survive a rename or a move
+  [...ed.node.querySelectorAll('.hq-row-ed')].forEach((r, i) => { r.dataset.id = current[i].id; });
+  rowsDrawer(name + ' steps', reel.title, ed, async () => {
+    const rows = [...ed.node.querySelectorAll('.hq-row-ed')].map((r) => ({ id: r.dataset.id || null, label: r.querySelector('[data-k]').value.trim() })).filter((r) => r.label);
+    const keep = new Set(rows.map((r) => r.id).filter(Boolean));
+    for (const s of current) if (!keep.has(s.id)) await remove('reel_steps', s.id);
+    for (const [i, r] of rows.entries()) {
+      if (r.id) { const s = byId(S.reelSteps, r.id); if (s.label !== r.label || s.sort !== i + 1) await write('reel_steps', { label: r.label.slice(0, 160), sort: i + 1 }, r.id); }
+      else await write('reel_steps', { reel_id: reel.id, branch: b, label: r.label.slice(0, 160), sort: i + 1 });
+    }
+  }, sub + '. Checked steps stay checked when you rename or move them.');
+}
+async function filmStepsFromScript(reel) {
+  const have = new Set(branchSteps(reel.id, 'film').map((s) => s.label.toLowerCase()));
+  const add = (reel.beats || []).map((x) => (x.screen || '').trim().slice(0, 160)).filter((l) => l && !have.has(l.toLowerCase()));
+  if (!add.length) { toast('Every shot already has a film step'); return; }
+  const start = branchSteps(reel.id, 'film').length;
+  try { await write('reel_steps', add.map((label, i) => ({ reel_id: reel.id, branch: 'film', label, sort: start + i + 1 }))); render(); toast(`Added ${add.length} film step${add.length > 1 ? 's' : ''}`); }
+  catch (e) { toast('Could not add: ' + e.message); }
+}
+function captionForm(reel) {
+  drawer('Caption', form([
+    { name: 'caption', label: 'Caption', type: 'textarea', value: reel.caption, max: 4000 },
+    { name: 'hashtags', label: 'Hashtags', type: 'textarea', value: reel.hashtags, max: 1000 },
+  ], { onSave: async (v) => { await write('reels', { ...v, updated_at: new Date().toISOString() }, reel.id); toast('Saved'); } }), reel.title);
+}
+function checksForm(reel) {
+  drawer('Honesty checks', form([
+    { type: 'note', text: 'One check per line: claims that need a source, wording to keep, things not to say.' },
+    { name: 'checks', label: 'Checks', type: 'textarea', value: reel.checks, max: 4000 },
+  ], { onSave: async (v) => { await write('reels', { ...v, updated_at: new Date().toISOString() }, reel.id); toast('Saved'); } }), reel.title);
+}
+function resultsForm(reel) {
+  const res = reel.results || {};
+  const fields = [['d1', '24 hours'], ['d7', '7 days']].flatMap(([k, l]) => RESULT_FIELDS.map(([f, fl]) => ({ name: k + '_' + f, label: `${fl}, ${l}`, type: 'number', min: 0, value: (res[k] || {})[f], col: true })));
+  drawer('Results', form([{ type: 'note', text: 'Numbers from Instagram Insights. Leads = quote requests that mention the reel.' }, ...fields], {
+    onSave: async (v) => {
+      const out = { d1: {}, d7: {} };
+      for (const [k, val] of Object.entries(v)) { const [p, f] = k.split('_'); if (val != null) out[p][f] = val; }
+      await write('reels', { results: out, updated_at: new Date().toISOString() }, reel.id); toast('Saved');
+    },
+  }), reel.title);
 }
 
 function viewServices() {
