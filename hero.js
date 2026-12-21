@@ -83,7 +83,7 @@
   var words = Array.prototype.slice.call(sec.querySelectorAll('.cz-h .w'));
   var photos = Array.prototype.slice.call(sec.querySelectorAll('.cz-ph'));
   var sub = sec.querySelector('.cz-sub');
-  var LEAD = 1.28; // screens between the stage pinning and where the old scene used to start
+  var LEAD = 0.93; // screens between the stage pinning and where the old scene used to start
   var top = 0, dist = 1, vh = 1, ticking = false, last = -1;
 
   // the cream copy, under the hero wordmark
