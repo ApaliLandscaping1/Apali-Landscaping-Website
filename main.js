@@ -208,9 +208,60 @@
     e.preventDefault();
     closeMenu(false);
     spinMark(2);
+    // came here from another page of the site: the mark takes you back to where you were there
+    var back = backEntry();
+    if (back) {
+      try { sessionStorage.removeItem(BACK_KEY); sessionStorage.setItem(RESTORE_KEY, JSON.stringify(back)); } catch (err) {}
+      setTimeout(function () { location.href = back.path; }, still() ? 0 : 320);
+      return;
+    }
     window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
     if (history.replaceState) history.replaceState(null, '', location.pathname);
   });
+
+  // ---------- the mark goes back to where you were ----------
+  // Following a link to another page of the site remembers this page and how far down it was scrolled
+  // (sessionStorage, this tab only). On the page it leads to, the corner mark returns there instead of
+  // scrolling to the top; with nothing remembered, it scrolls to the top as before.
+  var BACK_KEY = 'apali-back', RESTORE_KEY = 'apali-restore';
+  function pageKey(path) { return path.replace(/\/index(\.html)?$/, '/').replace(/\.html$/, '').replace(/(.)\/$/, '$1') || '/'; }
+  function backEntry() {
+    try {
+      var b = JSON.parse(sessionStorage.getItem(BACK_KEY) || 'null');
+      return b && b.to === pageKey(location.pathname) && typeof b.path === 'string' && b.path.charAt(0) === '/' ? b : null;
+    } catch (err) { return null; }
+  }
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href]');
+    if (!a || a.classList.contains('mark') || (a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    var url;
+    try { url = new URL(a.getAttribute('href'), location.href); } catch (err) { return; }
+    if (url.origin !== location.origin || pageKey(url.pathname) === pageKey(location.pathname)) return;
+    try {
+      sessionStorage.setItem(BACK_KEY, JSON.stringify({
+        path: location.pathname + location.search, y: Math.round(window.scrollY), to: pageKey(url.pathname)
+      }));
+    } catch (err) {}
+  }, true);
+  function markLabel() {
+    var mk = $('.mark');
+    if (mk) mk.setAttribute('aria-label', backEntry() ? 'Apali, back to where you were' : 'Apali, back to the top');
+  }
+  markLabel();
+  window.addEventListener('pageshow', markLabel);
+  // arriving back: put the page where it was
+  var restore = null;
+  try {
+    restore = JSON.parse(sessionStorage.getItem(RESTORE_KEY) || 'null');
+    sessionStorage.removeItem(RESTORE_KEY);
+  } catch (err) {}
+  if (restore && pageKey(restore.path.split('?')[0]) === pageKey(location.pathname) && restore.y > 0) {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    var goBack = function () { window.scrollTo({ top: restore.y, left: 0, behavior: 'instant' }); };
+    goBack();
+    window.addEventListener('load', function () { goBack(); setTimeout(goBack, 60); });
+  }
 
   // Arriving from another page with #section: land mid-section too.
   if (location.hash && /^#[\w-]+$/.test(location.hash)) {
